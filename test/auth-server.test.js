@@ -50,6 +50,164 @@ async function fixture(t, options = {}) {
   return { port, router, page, nonce, store, api };
 }
 
+test("shared Peer Consult and Claude registration use separate protected routes", async (t) => {
+  const operations = [];
+  const consultPeer = {
+    getStatus: async () => ({ state: "installed", enabled: true, gatewayEnabled: true }),
+    configureGateway(enabled) { operations.push(["gateway", enabled]); return enabled; },
+    enable(options) { operations.push(["register", options]); return { ok: true }; },
+    disable(options) { operations.push(["unregister", options]); return { ok: true }; }
+  };
+  const { api } = await fixture(t, { consultPeer });
+  const post = (kind, body, headers) => api(`/api/auth/consult-peer/${kind}configure`, { method: "POST", body: JSON.stringify(body), headers });
+  assert.equal((await post("gateway/", { enabled: true }, { Origin: "https://example.invalid" })).status, 403);
+  assert.equal((await post("claude/", { enabled: true, extra: true })).status, 400);
+  assert.deepEqual(JSON.parse((await post("gateway/", { enabled: true })).text), { ok: true, gatewayEnabled: true });
+  assert.equal(JSON.parse((await post("claude/", { enabled: false })).text).state, "installed");
+  assert.equal((await post("", { enabled: true })).status, 200);
+  assert.deepEqual(operations, [["gateway", true], ["unregister", { registrationOnly: true }], ["register", undefined]]);
+});
+
+test("manual client model refresh uses the guarded empty-object POST", async (t) => {
+  let calls = 0;
+  const route = "/api/auth/client-models/refresh";
+  const { port, api } = await fixture(t, { refreshClientModels: async () => {
+    calls++;
+    return { pi: "updated", openCode: "private error", extra: "not returned" };
+  } });
+  assert.equal((await request(port, route, { method: "POST", body: "{}" })).status, 403);
+  assert.equal((await api(route)).status, 405);
+  assert.equal((await api(route, { method: "POST", body: '{"force":true}' })).status, 400);
+  assert.equal(calls, 0);
+  assert.deepEqual(JSON.parse((await api(route, { method: "POST", body: "{}" })).text), { pi: "updated", openCode: "failed" });
+  assert.equal(calls, 1);
+});
+
+test("Pi settings require guarded local requests and expose only client configuration state", async (t) => {
+  const calls = [];
+  const state = { directory: "/fixture/agent", models: "absent", peer: "absent", web: "absent", gatewayEnabled: false };
+  const { port, api } = await fixture(t, { piClient: {
+    getStatus: () => ({ ...state, private: "secret-fixture" }),
+    configure(kind, enabled) { calls.push([kind, enabled]); return { ...state, [kind]: "installed", changed: true }; }
+  } });
+  const post = (body, headers) => api("/api/auth/pi/configure", { method: "POST", body: JSON.stringify(body), headers });
+  assert.equal((await request(port, "/api/auth/pi")).status, 403);
+  assert.deepEqual(JSON.parse((await api("/api/auth/pi")).text), state);
+  assert.equal((await post({ kind: "models", enabled: true }, { Origin: "http://elsewhere.test" })).status, 403);
+  assert.equal((await post({ kind: "models", enabled: true, path: "/elsewhere" })).status, 400);
+  assert.equal((await post({ kind: "invalid", enabled: true })).status, 400);
+  assert.deepEqual(calls, []);
+  for (const kind of ["models", "peer", "web"]) {
+    assert.deepEqual(JSON.parse((await post({ kind, enabled: true })).text), { ...state, [kind]: "installed", changed: true });
+  }
+  assert.deepEqual(calls, [["models", true], ["peer", true], ["web", true]]);
+});
+
+test("OpenCode routes require the local nonce, same-origin JSON and explicit configure/remove posts", async (t) => {
+  const operations = [];
+  const base = "/api/auth/opencode";
+  const { port, api } = await fixture(t, { openCode: {
+    getStatus: () => ({ state: "absent", secret: "private-test-key" }),
+    configure: (enabled) => {
+      operations.push(enabled);
+      if (!enabled) throw Object.assign(new Error("private-test-path"), { code: "OPENCODE_CONFLICT" });
+      return { state: "installed", changed: true, config: "private-config" };
+    }
+  } });
+  assert.equal((await request(port, base)).status, 403);
+  assert.equal((await api(base, { headers: { Host: `other.test:${port}` } })).status, 403);
+  assert.deepEqual(JSON.parse((await api(base)).text), { state: "absent" });
+  for (const action of ["configure", "remove"]) {
+    const url = `${base}/${action}`;
+    assert.equal((await api(url)).status, 405);
+    assert.equal((await api(url, { method: "POST", body: "{}", headers: { Origin: "http://other.test" } })).status, 403);
+    assert.equal((await api(url, { method: "POST", body: "{}", headers: { "Content-Type": "text/plain" } })).status, 403);
+    assert.equal((await api(url, { method: "POST", body: '{"path":"elsewhere"}' })).status, 400);
+  }
+  assert.deepEqual(operations, []);
+  const configure = await api(`${base}/configure`, { method: "POST", body: "{}" });
+  assert.equal(configure.status, 200);
+  assert.equal(configure.headers["access-control-allow-origin"], undefined);
+  assert.deepEqual(JSON.parse(configure.text), { state: "installed", changed: true });
+  const remove = await api(`${base}/remove`, { method: "POST", body: "{}" });
+  assert.equal(remove.status, 409);
+  assert.match(remove.text, /left unchanged/);
+  assert.doesNotMatch(remove.text, /private/);
+  assert.deepEqual(operations, [true, false]);
+});
+
+test("OpenCode routes expose only the recognized provider policy keys and return actionable conflicts", async (t) => {
+  let blockedBy = "enabled_providers";
+  let errorCode = "OPENCODE_PROVIDER_BLOCKED";
+  const { api } = await fixture(t, { openCode: {
+    getStatus: () => ({ state: "installed", blockedBy, privateList: ["synthetic-secret"] }),
+    configure: (enabled) => {
+      if (enabled) throw Object.assign(new Error("synthetic-secret"), { code: errorCode });
+      return { state: "absent", blockedBy, changed: true };
+    }
+  } });
+  const base = "/api/auth/opencode";
+  assert.deepEqual(JSON.parse((await api(base)).text), { state: "installed", blockedBy });
+  const refused = await api(`${base}/configure`, { method: "POST", body: "{}" });
+  assert.equal(refused.status, 409);
+  assert.match(refused.text, /enabled_providers.*disabled_providers/);
+  assert.doesNotMatch(refused.text, /synthetic-secret/);
+  errorCode = "OPENCODE_CREDENTIALS_CHANGED";
+  const stale = await api(`${base}/configure`, { method: "POST", body: "{}" });
+  assert.equal(stale.status, 409);
+  assert.match(JSON.parse(stale.text).error, /credentials changed.*left unchanged.*Configure OpenCode again/i);
+  assert.deepEqual(JSON.parse((await api(`${base}/remove`, { method: "POST", body: "{}" })).text), { state: "absent", blockedBy, changed: true });
+  blockedBy = "synthetic-secret";
+  assert.deepEqual(JSON.parse((await api(base)).text), { state: "installed" });
+});
+
+test("OpenCode Web Access reuses local guards and exposes only registration status", async (t) => {
+  const changes = [];
+  const { port, api } = await fixture(t, { openCode: {
+    getWebAccessStatus: () => ({ state: "absent", privatePath: "synthetic-private-path" }),
+    configureWebAccess: async (enabled) => {
+      changes.push(enabled);
+      if (!enabled) throw Object.assign(new Error("synthetic-private-path"), { code: "OPENCODE_WEB_ACCESS_CONFLICT" });
+      return { state: "installed", changed: true, privatePath: "synthetic-private-path" };
+    }
+  } });
+  const base = "/api/auth/opencode/web-access";
+  const post = (body, headers) => api(base + "/configure", { method: "POST", body: JSON.stringify(body), headers });
+  assert.equal((await request(port, base)).status, 403);
+  assert.deepEqual(JSON.parse((await api(base)).text), { state: "absent" });
+  assert.equal((await api(base + "/configure")).status, 405);
+  assert.equal((await post({ enabled: true }, { Origin: "http://elsewhere.test" })).status, 403);
+  assert.equal((await post({ enabled: true, command: ["unexpected"] })).status, 400);
+  assert.deepEqual(changes, []);
+  assert.deepEqual(JSON.parse((await post({ enabled: true })).text), { state: "installed", changed: true });
+  const conflict = await post({ enabled: false });
+  assert.equal(conflict.status, 409);
+  assert.match(conflict.text, /left unchanged/);
+  assert.doesNotMatch(conflict.text, /synthetic-private-path/);
+  assert.deepEqual(changes, [true, false]);
+});
+
+test("request snapshot APIs list, read and configure with the page nonce only", async (t) => {
+  const id = "a".repeat(64);
+  const calls = [];
+  const snapshots = { list: () => ({ enabled: false, sessions: [{ id }] }), read: (value) => value === id ? '{"model":"m"}' : null,
+    configure: (value) => { calls.push(value); return { enabled: value }; }, clear: async () => { calls.push("clear"); return 3; } };
+  const { port, api } = await fixture(t, { requestSnapshots: snapshots });
+  assert.deepEqual(JSON.parse((await api("/api/auth/request-snapshots")).text), snapshots.list());
+  assert.equal((await api(`/api/auth/request-snapshots/${id}`)).text, '{"model":"m"}');
+  assert.equal((await api(`/api/auth/request-snapshots/${"b".repeat(64)}`)).status, 404);
+  assert.equal((await request(port, `/api/auth/request-snapshots/${id}`)).status, 403);
+  const configure = (body) => api("/api/auth/request-snapshots/configure", { method: "POST", body: JSON.stringify(body) });
+  assert.equal((await configure({ enabled: "yes" })).status, 400);
+  assert.equal((await configure({ enabled: true, extra: 1 })).status, 400);
+  assert.deepEqual(JSON.parse((await configure({ enabled: true })).text), { success: true, requestSnapshots: { enabled: true } });
+  const clear = (body) => api("/api/auth/request-snapshots/clear", { method: "POST", body: JSON.stringify(body) });
+  assert.equal((await clear({ all: true })).status, 400);
+  assert.equal((await request(port, "/api/auth/request-snapshots/clear", { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } })).status, 403);
+  assert.deepEqual(JSON.parse((await clear({})).text), { success: true, removed: 3 });
+  assert.deepEqual(calls, [true, "clear"]);
+});
+
 test("local page and APIs have no wildcard CORS, no-cache and nonce CSP, including OPTIONS", async (t) => {
   const { port, page, nonce, api } = await fixture(t);
   assert.equal(page.headers["cache-control"], "no-store");
@@ -97,13 +255,13 @@ test("Host, loopback, nonce, Origin and JSON guards reject cross-site requests",
     headers: { "X-Auth-Nonce": nonce, "Content-Type": "application/json" } })).status, 403);
 });
 
-test("NVIDIA key changes are guarded, validated and never returned to the page", async (t) => {
+test("the single NVIDIA key is guarded, validated, replaced and never returned to the page", async (t) => {
   const secret = "nvapi-fixture-first";
   const bad = "nvapi-fixture-invalid";
   const changes = [];
   const upstream = [];
   const route = "/api/auth/nvidia/configure";
-  const { api, page, store } = await fixture(t, { onCredentialsChanged: (provider, options) => changes.push([provider, options.preserveCatalog]),
+  const { api, page, store } = await fixture(t, { onCredentialsChanged: (provider) => changes.push(provider),
     fetchImpl: async (url, options) => {
       assert.equal(url, "https://integrate.api.nvidia.com/v1/models");
       assert.equal(options.redirect, "error");
@@ -123,62 +281,118 @@ test("NVIDIA key changes are guarded, validated and never returned to the page",
   assert.equal(saved.status, 200);
   assert.deepEqual(JSON.parse(saved.text), { success: true, changed: true });
   const status = await api("/api/auth/status");
-  const { keys, configured, environmentOverride } = JSON.parse(status.text).nvidia;
+  const { suffix, configured, environmentOverride } = JSON.parse(status.text).nvidia;
   assert.equal(configured, true);
   assert.equal(environmentOverride, false);
-  assert.deepEqual(keys, [{ id: "legacy", suffix: "gacy" }, { id: keys[1].id, suffix: "irst" }]);
+  assert.equal(suffix, "irst");
   for (const key of [legacy, secret]) assert.ok(!status.text.includes(key));
-  assert.equal(JSON.parse((await post({ apiKey: secret })).text).changed, false);
+  // Saving again replaces the single key after another upstream validation.
+  assert.equal(JSON.parse((await post({ apiKey: secret })).text).changed, true);
   const rejected = await post({ apiKey: bad });
   assert.equal(rejected.status, 400);
   assert.ok(!rejected.text.includes(bad));
-  assert.deepEqual(store.readAuth().nvidia.keys.map(({ key }) => key), [legacy, secret]);
-  const reordered = await post({ order: [keys[1].id, "legacy"] });
-  assert.equal(reordered.status, 200);
-  assert.equal(JSON.parse(reordered.text).changed, true);
-  assert.deepEqual(JSON.parse((await api("/api/auth/status")).text).nvidia.keys.map(({ suffix }) => suffix), ["irst", "gacy"]);
-  assert.equal(JSON.parse((await post({ order: ["legacy"] })).text).error, "The saved key order is out of date. Reload the page and try again.");
-  assert.equal((await post({ removeId: keys[1].id })).status, 200);
-  const after = JSON.parse((await api("/api/auth/status")).text).nvidia;
-  assert.deepEqual(after.keys, [{ id: "legacy", suffix: "gacy" }]);
-  assert.equal(JSON.parse((await post({ removeId: "legacy" })).text).changed, true);
-  assert.equal(JSON.parse((await post({ removeId: "legacy" })).text).changed, false);
+  assert.equal(store.readAuth().nvidia.key, secret);
+  assert.equal((await post({ remove: true })).status, 200);
+  assert.equal(JSON.parse((await post({ remove: true })).text).changed, false);
   assert.equal(store.readAuth().nvidia, undefined);
   assert.equal(store.readAuth().openai.key, "unchanged");
   assert.deepEqual(upstream, [`Bearer ${secret}`, `Bearer ${secret}`, `Bearer ${bad}`]);
-  assert.deepEqual(changes, [["nvidia", false], ["nvidia", true], ["nvidia", true], ["nvidia", false]]);
+  assert.deepEqual(changes, ["nvidia", "nvidia", "nvidia"]);
 });
 
-test("removing a saved NVIDIA key preserves the catalog during an outage until the last key is removed", async (t) => {
-  let discover;
-  const { api, store } = await fixture(t, { env: {}, onCredentialsChanged: (provider, { preserveCatalog }) =>
-    discover.invalidate(preserveCatalog ? undefined : provider) });
-  store.saveNvidiaKey("nvapi-fixture-one");
-  store.saveNvidiaKey("nvapi-fixture-two");
-  const id = "z-ai/glm-5.3-flash";
-  let offline = false;
-  const unconfigured = async () => { throw new Error("not configured"); };
-  discover = createModelDiscovery({ env: {}, store, loadAuth: unconfigured, loadClaudeAuth: unconfigured,
-    fetchImpl: async () => offline ? Response.json({}, { status: 503 }) : Response.json({ data: [{ id }] }) });
-  const ids = async () => (await discover({ waitForRefresh: true })).data.map((model) => model.id);
-  assert.deepEqual(await ids(), [id]);
-  const { keys } = JSON.parse((await api("/api/auth/status")).text).nvidia;
-  const remove = (removeId) => api("/api/auth/nvidia/configure", { method: "POST", body: JSON.stringify({ removeId }) });
-  offline = true;
-  assert.equal((await remove(keys[0].id)).status, 200);
-  assert.deepEqual(await ids(), [id]);
-  assert.equal((await remove(keys[1].id)).status, 200);
-  assert.deepEqual(await ids(), []);
+test("removing the saved NVIDIA key invalidates the catalog", async (t) => {
+  const changes = [];
+  const { api, store } = await fixture(t, { env: {}, onCredentialsChanged: (provider) => changes.push(provider) });
+  store.saveNvidiaKey("nvapi-fixture-only");
+  const remove = () => api("/api/auth/nvidia/configure", { method: "POST", body: JSON.stringify({ remove: true }) });
+  assert.equal(JSON.parse((await remove()).text).changed, true);
+  assert.equal(store.readAuth().nvidia, undefined);
+  assert.deepEqual(changes, ["nvidia"]);
 });
 
 test("NVIDIA environment override makes the web key controls read-only", async (t) => {
   const { api, store } = await fixture(t, { env: { NVIDIA_API_KEY: "nvapi-fixture-environment" },
     fetchImpl: () => assert.fail("must not validate an unused key") });
   const status = await api("/api/auth/status");
-  assert.deepEqual(JSON.parse(status.text).nvidia, { configured: true, environmentOverride: true, keys: [] });
+  assert.deepEqual(JSON.parse(status.text).nvidia, { configured: true, environmentOverride: true, suffix: "" });
   assert.ok(!status.text.includes("nvapi-fixture-environment"));
-  assert.equal((await api("/api/auth/nvidia/configure", { method: "POST", body: '{"removeId":"legacy"}' })).status, 409);
+  assert.equal((await api("/api/auth/nvidia/configure", { method: "POST", body: '{"remove":true}' })).status, 409);
   assert.equal(fs.existsSync(store.authFile), false);
+});
+
+test("Z.ai keys are saved per endpoint after a format check, never returned, and removable", async (t) => {
+  const changes = [];
+  const { api, page, store } = await fixture(t, { env: {}, onCredentialsChanged: (provider) => changes.push(provider),
+    fetchImpl: () => assert.fail("Z.ai keys are not validated online") });
+  assert.match(page.text, /<select id="provider-key-provider" disabled>/);
+  assert.match(page.text, /id="provider-key-input" type="password"/);
+  assert.match(page.text, /id="provider-key-model-field" hidden/);
+  const route = "/api/auth/provider-key/configure";
+  const post = (body, headers) => api(route, { method: "POST", body: JSON.stringify(body), headers });
+  const secret = "fixture-zai.global-key";
+  assert.equal((await post({ provider: "zai", apiKey: secret }, { Origin: "https://evil.example" })).status, 403);
+  for (const body of [{ apiKey: secret }, { provider: "nvidia", apiKey: secret }, { provider: "zai", apiKey: "short" },
+    { provider: "zai", apiKey: "has space inside" }, { provider: "zai", apiKey: secret, remove: true }, { provider: ["zai"], apiKey: secret }]) {
+    assert.equal((await post(body)).status, 400, JSON.stringify(body));
+  }
+  assert.deepEqual(JSON.parse((await post({ provider: "zai", apiKey: ` ${secret} ` })).text), { success: true, changed: true });
+  assert.equal((await post({ provider: "zai-coding-cn", apiKey: "fixture-cn-key-9876" })).status, 200);
+  const status = await api("/api/auth/status");
+  const parsed = JSON.parse(status.text);
+  assert.deepEqual(parsed.zai, { configured: true, environmentOverride: false, suffix: "-key" });
+  assert.deepEqual(parsed["zai-coding-cn"], { configured: true, environmentOverride: false, suffix: "9876" });
+  assert.ok(!status.text.includes(secret));
+  assert.equal(store.readAuth().zai.key, secret);
+  assert.equal(JSON.parse((await post({ provider: "zai", remove: true })).text).changed, true);
+  assert.equal(JSON.parse((await post({ provider: "zai", remove: true })).text).changed, false);
+  assert.equal(store.readAuth().zai, undefined);
+  assert.equal(store.readAuth()["zai-coding-cn"].key, "fixture-cn-key-9876", "the other endpoint is untouched");
+  assert.deepEqual(changes, ["zai", "zai-coding-cn", "zai"]);
+});
+
+test("the DeepSeek key uses the same provider-key route and honors DEEPSEEK_API_KEY", async (t) => {
+  const changes = [];
+  const { api, store } = await fixture(t, { env: {}, onCredentialsChanged: (provider) => changes.push(provider) });
+  const post = (body) => api("/api/auth/provider-key/configure", { method: "POST", body: JSON.stringify(body) });
+  assert.equal((await post({ provider: "deepseek", apiKey: "sk-fixture-deepseek-1234" })).status, 200);
+  const status = await api("/api/auth/status");
+  assert.deepEqual(JSON.parse(status.text).deepseek, { configured: true, environmentOverride: false, suffix: "1234" });
+  assert.ok(!status.text.includes("sk-fixture-deepseek-1234"));
+  assert.equal(store.readAuth().deepseek.key, "sk-fixture-deepseek-1234");
+  assert.equal(JSON.parse((await post({ provider: "deepseek", remove: true })).text).changed, true);
+  assert.deepEqual(changes, ["deepseek", "deepseek"]);
+
+  const overridden = await fixture(t, { env: { DEEPSEEK_API_KEY: "sk-fixture-env" } });
+  assert.deepEqual(JSON.parse((await overridden.api("/api/auth/status")).text).deepseek, { configured: true, environmentOverride: true, suffix: "" });
+  const blocked = await overridden.api("/api/auth/provider-key/configure", { method: "POST", body: '{"provider":"deepseek","remove":true}' });
+  assert.equal(blocked.status, 409);
+  assert.match(JSON.parse(blocked.text).error, /DEEPSEEK_API_KEY/);
+});
+
+test("Kimi and Moonshot keys are saved per provider; the Moonshot environment keys are separate", async (t) => {
+  const { api, store } = await fixture(t, { env: { MOONSHOT_CN_API_KEY: "sk-fixture-cn-env" } });
+  const post = (body) => api("/api/auth/provider-key/configure", { method: "POST", body: JSON.stringify(body) });
+  assert.equal((await post({ provider: "kimi-coding", apiKey: "sk-fixture-kimi-1111" })).status, 200);
+  assert.equal((await post({ provider: "moonshotai", apiKey: "sk-fixture-moon-2222" })).status, 200);
+  assert.equal((await post({ provider: "moonshotai-cn", apiKey: "sk-fixture-moon-cn" })).status, 409, "the CN environment key wins");
+  const status = JSON.parse((await api("/api/auth/status")).text);
+  assert.deepEqual(status["kimi-coding"], { configured: true, environmentOverride: false, suffix: "1111" });
+  assert.deepEqual(status.moonshotai, { configured: true, environmentOverride: false, suffix: "2222" });
+  assert.deepEqual(status["moonshotai-cn"], { configured: true, environmentOverride: true, suffix: "" });
+  assert.equal(store.readAuth()["moonshotai-cn"], undefined);
+});
+
+test("a Z.ai environment key makes only that endpoint's controls read-only", async (t) => {
+  const { api, store } = await fixture(t, { env: { ZAI_CODING_CN_API_KEY: "fixture-env-cn-key" } });
+  const parsed = JSON.parse((await api("/api/auth/status")).text);
+  assert.deepEqual(parsed["zai-coding-cn"], { configured: true, environmentOverride: true, suffix: "" });
+  assert.deepEqual(parsed.zai, { configured: false, environmentOverride: false, suffix: "" });
+  const post = (body) => api("/api/auth/provider-key/configure", { method: "POST", body: JSON.stringify(body) });
+  const blocked = await post({ provider: "zai-coding-cn", remove: true });
+  assert.equal(blocked.status, 409);
+  assert.match(JSON.parse(blocked.text).error, /ZAI_CODING_CN_API_KEY/);
+  assert.equal(fs.existsSync(store.authFile), false);
+  assert.equal((await post({ provider: "zai", apiKey: "fixture-global-key" })).status, 200);
 });
 
 test("localhost IPv4 and IPv6 page access works with explicit loopback Hosts", async (t) => {
@@ -186,6 +400,35 @@ test("localhost IPv4 and IPv6 page access works with explicit loopback Hosts", a
   for (const hostname of ["localhost", "127.0.0.1", "::1"]) {
     assert.equal((await request(port, "/login", { hostname })).status, 200);
   }
+});
+test("root path serves the same local page with Login and Settings tabs", async (t) => {
+  const { port } = await fixture(t);
+  const page = await request(port, "/");
+  assert.equal(page.status, 200);
+  assert.match(page.text, /id="tab-login"/);
+  assert.match(page.text, /id="tab-settings"/);
+  const rejected = await request(port, "/", { headers: { Host: "evil.example" } });
+  assert.equal(rejected.status, 403);
+});
+test("cache stats endpoint returns the in-memory snapshot only to the local page", async (t) => {
+  const snapshot = { models: [{ model: "m1", hitPercent: 50 }], recent: [] };
+  const { port, api } = await fixture(t, { cacheStats: { snapshot: () => snapshot } });
+  const response = await api("/api/auth/cache-stats");
+  assert.equal(response.status, 200);
+  assert.deepEqual(JSON.parse(response.text), snapshot);
+  assert.equal((await request(port, "/api/auth/cache-stats")).status, 403, "missing nonce is rejected");
+});
+test("cache stats endpoint returns empty lists when no stats store is configured", async (t) => {
+  const { api } = await fixture(t);
+  assert.deepEqual(JSON.parse((await api("/api/auth/cache-stats")).text), { models: [], recent: [] });
+});
+test("savings stats endpoint returns the persisted snapshot, or an empty one when unconfigured", async (t) => {
+  const snapshot = { days: [{ date: "2026-12-15", avoidedBytes: 10 }], totals: { avoidedBytes: 10 } };
+  const { port, api } = await fixture(t, { savingsStats: { snapshot: () => snapshot } });
+  assert.deepEqual(JSON.parse((await api("/api/auth/savings-stats")).text), snapshot);
+  assert.equal((await request(port, "/api/auth/savings-stats")).status, 403, "missing nonce is rejected");
+  const empty = await fixture(t);
+  assert.deepEqual(JSON.parse((await empty.api("/api/auth/savings-stats")).text), { days: [], totals: null });
 });
 test("device start and flow polling use snapshots without invalidating catalogs before success", async (t) => {
   const flows = new Map();
@@ -651,4 +894,186 @@ test("Online Summary retention is allowlisted in status and saved as archiveRete
   assert.equal(invalid.status, 400);
   assert.equal(JSON.parse(invalid.text).error, "Choose a retention period from the list.");
   assert.deepEqual(patches, [{ archiveRetentionDays: 0 }, { archiveRetentionDays: 5 }]);
+});
+
+test("logout removes only the stored ChatGPT or Copilot credentials and refreshes the catalog", async (t) => {
+  const changes = [];
+  const { api, store } = await fixture(t, { env: {}, onCredentialsChanged: (provider) => changes.push(provider) });
+  const oauth = { type: "oauth", access: "fixture-access", refresh: "fixture-refresh", expires: Date.now() + 60000 };
+  store.saveLogin("openai-codex", oauth);
+  store.saveLogin("openai", { type: "api_key", key: "fixture-openai-key" });
+  store.saveLogin("github-copilot", oauth);
+  store.updateProvider("deepseek", { type: "api_key", key: "fixture-deepseek-key" });
+  const post = (route, headers) => api(route, { method: "POST", body: "{}", headers });
+  assert.equal((await post("/api/auth/chatgpt/logout", { Origin: "https://evil.example" })).status, 403);
+  assert.equal((await post("/api/auth/chatgpt/logout", { "X-Auth-Nonce": "wrong" })).status, 403);
+  assert.equal(JSON.parse((await api("/api/auth/status")).text).chatgpt.configured, true);
+
+  assert.deepEqual(JSON.parse((await post("/api/auth/chatgpt/logout")).text), { success: true, changed: true });
+  const afterChatgpt = store.readAuth();
+  assert.equal(afterChatgpt["openai-codex"], undefined);
+  assert.equal(afterChatgpt.openai, undefined);
+  assert.ok(afterChatgpt["github-copilot"], "Copilot is untouched");
+  assert.ok(afterChatgpt.deepseek, "API-key providers are untouched");
+  assert.equal(JSON.parse((await api("/api/auth/status")).text).chatgpt.configured, false);
+  assert.equal(JSON.parse((await post("/api/auth/chatgpt/logout")).text).changed, false);
+
+  assert.equal(JSON.parse((await post("/api/auth/copilot/logout")).text).changed, true);
+  assert.equal(store.readAuth()["github-copilot"], undefined);
+  assert.equal(JSON.parse((await api("/api/auth/status")).text).copilot.configured, false);
+  assert.deepEqual(changes, ["openai-codex", "github-copilot"]);
+});
+
+test("MiniMax keys use the provider-key route; MINIMAX_CN_API_KEY locks only the CN provider", async (t) => {
+  const { api, store } = await fixture(t, { env: { MINIMAX_CN_API_KEY: "sk-fixture-mm-cn-env" } });
+  const post = (body) => api("/api/auth/provider-key/configure", { method: "POST", body: JSON.stringify(body) });
+  assert.equal((await post({ provider: "minimax", apiKey: "sk-fixture-mm-3333" })).status, 200);
+  assert.equal((await post({ provider: "minimax-cn", apiKey: "sk-fixture-mm-cn" })).status, 409);
+  const status = JSON.parse((await api("/api/auth/status")).text);
+  assert.deepEqual(status.minimax, { configured: true, environmentOverride: false, suffix: "3333" });
+  assert.deepEqual(status["minimax-cn"], { configured: true, environmentOverride: true, suffix: "" });
+  assert.equal(store.readAuth().minimax.key, "sk-fixture-mm-3333");
+});
+
+test("OpenRouter keys can be saved and cleared unless an environment key takes precedence", async (t) => {
+  const env = {};
+  const changes = [];
+  const { api, store } = await fixture(t, { env, onCredentialsChanged: (provider) => changes.push(provider) });
+  const post = (body) => api("/api/auth/provider-key/configure", { method: "POST", body: JSON.stringify({ provider: "openrouter", ...body }) });
+  const state = async () => JSON.parse((await api("/api/auth/status")).text).openrouter;
+  const key = "sk-or-fixture-1234";
+  assert.equal((await post({ apiKey: key })).status, 200);
+  assert.deepEqual(store.readAuth().openrouter, { type: "api_key", key });
+  assert.deepEqual(await state(), { configured: true, environmentOverride: false, suffix: "1234" });
+
+  env.OPENROUTER_API_KEY = "sk-or-environment";
+  assert.equal((await post({ remove: true })).status, 409);
+  assert.deepEqual(await state(), { configured: true, environmentOverride: true, suffix: "1234" });
+  assert.equal(store.readAuth().openrouter.key, key);
+  delete env.OPENROUTER_API_KEY;
+
+  assert.equal((await post({ remove: true })).status, 200);
+  assert.deepEqual(await state(), { configured: false, environmentOverride: false, suffix: "" });
+  assert.equal(store.readAuth().openrouter, undefined);
+  assert.deepEqual(changes, ["openrouter", "openrouter"]);
+});
+
+test("Ark accepts model-only settings with an environment key and never persists or returns the key", async (t) => {
+  const provider = "volcengine-ark";
+  const env = {};
+  const changes = [];
+  const { api, store } = await fixture(t, { env, onCredentialsChanged: (id) => changes.push(id),
+    fetchImpl: () => assert.fail("Ark settings do not call the upstream") });
+  const post = (body) => api("/api/auth/provider-key/configure", { method: "POST", body: JSON.stringify({ provider, ...body }) });
+  assert.equal((await post({ modelId: "ep-fixture" })).status, 400);
+  assert.equal((await post({ apiKey: "fixture-new-ark-key", extra: true })).status, 400);
+  assert.equal(fs.existsSync(store.authFile), false);
+
+  env.ARK_API_KEY = "fixture-ark-env-secret";
+  assert.equal((await post({ apiKey: "fixture-new-ark-key" })).status, 409);
+  assert.equal((await post({ modelId: "https://wrong.example/model" })).status, 400);
+  const empty = await post({ modelId: "" });
+  assert.equal(empty.status, 200);
+  assert.deepEqual(JSON.parse(empty.text), { success: true, changed: false });
+  assert.equal(fs.existsSync(store.authFile), false);
+
+  assert.equal((await post({ modelId: " ep-fixture " })).status, 200);
+  assert.deepEqual(store.readAuth()[provider], { type: "api_key", modelId: "ep-fixture" });
+  const status = await api("/api/auth/status");
+  assert.deepEqual(JSON.parse(status.text)[provider], { configured: true, environmentOverride: true, modelId: "ep-fixture", saved: true });
+  assert.ok(!status.text.includes(env.ARK_API_KEY));
+
+  assert.equal((await post({ modelId: "" })).status, 200);
+  assert.equal(store.readAuth()[provider], undefined);
+  assert.deepEqual(changes, [provider, provider]);
+});
+
+test("Peer Consult toggle, model and consultation APIs require the page guards and accept only their bodies", async (t) => {
+  const id = "c".repeat(64);
+  const calls = [];
+  let enabled = false;
+  const consultPeer = { getStatus: async () => ({ state: enabled ? "installed" : "absent", enabled }),
+    enable: async () => { calls.push("enable"); enabled = true; return { ok: true, changed: true }; },
+    disable: async () => { calls.push("disable"); enabled = false; return { ok: true, changed: true }; } };
+  const consultPeerModels = { getStatus: async () => ({ model: null, defaultModel: "gpt-6-luna", models: ["gpt-6-luna"] }),
+    configure: async (patch) => { calls.push(patch); return { model: patch.consultPeerModel, defaultModel: "gpt-6-luna", models: ["gpt-6-luna"] }; } };
+  let second = null;
+  const consultPeerSecondModels = { getStatus: async () => ({ model: second, defaultModel: "gpt-6-luna", models: ["gpt-6-luna", "claude-haiku-5.5"] }),
+    configure: async (patch) => { calls.push(patch); second = patch.consultPeerSecondModel; return { model: second, defaultModel: "gpt-6-luna", models: ["gpt-6-luna", "claude-haiku-5.5"] }; } };
+  const consultations = { list: () => ({ sessions: [{ id, lastTopic: "t" }] }), read: (value) => value === id ? { id, turns: [] } : null,
+    clear: async () => { calls.push("clear"); return 2; } };
+  const consultRetention = { getStatus: () => ({ retentionDays: 30, retentionOptions: [7, 30, 0] }),
+    configure: async (days) => { calls.push({ days }); return { retentionDays: days, retentionOptions: [7, 30, 0] }; } };
+  const custom = { A: null, B: null };
+  const getPromptStatus = (peer) => ({ prompt: custom[peer] || "default", customPrompt: custom[peer] !== null });
+  const consultPrompt = { getStatus: getPromptStatus,
+    configure: (prompt, peer) => { custom[peer] = prompt; return getPromptStatus(peer); } };
+  let reviewEnabled = false;
+  const consultReview = { getStatus: () => reviewEnabled, configure: (value) => { reviewEnabled = value; return value; } };
+  const { port, api } = await fixture(t, { consultPeer, consultPeerModels, consultPeerSecondModels, consultations, consultRetention, consultPrompt, consultReview });
+  const reviewPost = (body, headers) => api("/api/auth/consult-peer/review/configure", { method: "POST", body: JSON.stringify(body), headers });
+  assert.equal((await reviewPost({ enabled: "yes" })).status, 400);
+  assert.equal((await reviewPost({ enabled: true, extra: 1 })).status, 400);
+  assert.equal((await reviewPost({ enabled: true }, { Origin: "http://evil.test" })).status, 403);
+  assert.equal(reviewEnabled, false);
+  assert.equal(JSON.parse((await reviewPost({ enabled: true })).text).reviewEnabled, true);
+  assert.equal(JSON.parse((await api("/api/auth/status")).text).consultPeer.reviewEnabled, true);
+  const promptPost = (body, headers) => api("/api/auth/consult-peer/prompt/configure", { method: "POST", body: JSON.stringify(body), headers });
+  for (const body of [{ prompt: 3 }, { prompt: "x", extra: 1 }, { peer: "B" }, { peer: "C", prompt: "x" }, { peer: null, prompt: "x" }]) {
+    assert.equal((await promptPost(body)).status, 400);
+  }
+  assert.equal((await promptPost({ peer: "B", prompt: "x" }, { Origin: "http://evil.test" })).status, 403);
+  const aPrompt = { available: true, prompt: "Be strict.", customPrompt: true };
+  const bPrompt = { available: true, prompt: "Find alternatives.", customPrompt: true };
+  assert.deepEqual(JSON.parse((await promptPost({ prompt: aPrompt.prompt })).text).promptSettings, aPrompt);
+  assert.deepEqual(JSON.parse((await promptPost({ peer: "B", prompt: bPrompt.prompt })).text).promptSettings, bPrompt);
+  const prompts = JSON.parse((await api("/api/auth/status")).text).consultPeer;
+  assert.deepEqual(prompts.promptSettings, aPrompt);
+  assert.deepEqual(prompts.secondPromptSettings, bPrompt);
+  assert.deepEqual(JSON.parse((await promptPost({ peer: "B", prompt: null })).text).promptSettings, { available: true, prompt: "default", customPrompt: false });
+  assert.deepEqual(JSON.parse((await api("/api/auth/status")).text).consultPeer.promptSettings, aPrompt);
+  const status = JSON.parse((await api("/api/auth/status")).text).consultPeer;
+  assert.deepEqual(status.retention, { available: true, retentionDays: 30, retentionOptions: [7, 30, 0] });
+  const retention = (body) => api("/api/auth/consult-peer/retention/configure", { method: "POST", body: JSON.stringify(body) });
+  assert.equal((await retention({ retentionDays: "7" })).status, 400);
+  assert.equal((await retention({ retentionDays: 7, extra: 1 })).status, 400);
+  assert.equal(JSON.parse((await retention({ retentionDays: 7 })).text).retention.retentionDays, 7);
+  calls.length = 0;
+  assert.equal(status.enabled, false);
+  assert.equal(status.state, "absent");
+  assert.deepEqual(status.modelSettings, { available: true, model: null, defaultModel: "gpt-6-luna", models: ["gpt-6-luna"] });
+
+  const post = (route, body, headers) => api(route, { method: "POST", body: JSON.stringify(body), headers });
+  assert.equal((await post("/api/auth/consult-peer/configure", { enabled: "yes" })).status, 400);
+  assert.equal((await post("/api/auth/consult-peer/configure", { enabled: true }, { Origin: "http://evil.test" })).status, 403);
+  const on = JSON.parse((await post("/api/auth/consult-peer/configure", { enabled: true })).text);
+  assert.equal(on.ok, true);
+  assert.equal(on.enabled, true);
+  assert.equal((await post("/api/auth/consult-peer/models/configure", { model: "x", extra: 1 })).status, 400);
+  assert.equal(JSON.parse((await post("/api/auth/consult-peer/models/configure", { model: "gpt-6-luna" })).text).modelSettings.model, "gpt-6-luna");
+  const secondRoute = "/api/auth/consult-peer/second-model/configure";
+  assert.equal(JSON.parse((await api("/api/auth/status")).text).consultPeer.secondModelSettings.model, null);
+  for (const body of [{ model: 3 }, { model: "x", extra: 1 }, {}]) assert.equal((await post(secondRoute, body)).status, 400);
+  assert.equal((await request(port, secondRoute, { method: "POST", body: JSON.stringify({ model: null }) })).status, 403);
+  assert.equal(JSON.parse((await post(secondRoute, { model: "claude-haiku-5.5" })).text).secondModelSettings.model, "claude-haiku-5.5");
+  assert.equal(JSON.parse((await api("/api/auth/status")).text).consultPeer.secondModelSettings.model, "claude-haiku-5.5");
+  assert.equal(JSON.parse((await post(secondRoute, { model: null })).text).secondModelSettings.model, null);
+  assert.equal(JSON.parse((await post("/api/auth/consult-peer/configure", { enabled: false })).text).enabled, false);
+
+  assert.deepEqual(JSON.parse((await api("/api/auth/consultations")).text), consultations.list());
+  assert.deepEqual(JSON.parse((await api(`/api/auth/consultations/${id}`)).text), { id, turns: [] });
+  assert.equal((await api(`/api/auth/consultations/${"d".repeat(64)}`)).status, 404);
+  assert.equal((await request(port, "/api/auth/consultations")).status, 403);
+  assert.equal((await post("/api/auth/consultations/clear", { all: true })).status, 400);
+  assert.deepEqual(JSON.parse((await post("/api/auth/consultations/clear", {})).text), { success: true, removed: 2 });
+  assert.deepEqual(calls, ["enable", { consultPeerModel: "gpt-6-luna" }, { consultPeerSecondModel: "claude-haiku-5.5" }, { consultPeerSecondModel: null }, "disable", "clear"]);
+});
+
+test("Peer Consult disable conflicts report 409 without leaking details", async (t) => {
+  const consultPeer = { getStatus: async () => ({ state: "conflict", enabled: false }),
+    disable: async () => { throw Object.assign(new Error("x"), { code: "CONSULT_PEER_CONFLICT" }); } };
+  const { api } = await fixture(t, { consultPeer });
+  const response = await api("/api/auth/consult-peer/configure", { method: "POST", body: JSON.stringify({ enabled: false }) });
+  assert.equal(response.status, 409);
+  assert.match(JSON.parse(response.text).error, /different consult-peer entry/);
 });

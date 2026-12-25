@@ -5,7 +5,7 @@ const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
-const { createOnlineSummary, createSummarySettings, getFeatureConfigPath, getStatus, setFeatures, render, THRESHOLD_BYTES } = require("../lib/online-summary");
+const { createOnlineSummary, getSummaryClientSession, createSummarySettings, getFeatureConfigPath, getStatus, setFeatures, render, measureSupersededReads, THRESHOLD_BYTES } = require("../lib/online-summary");
 
 const large = "BEGIN\n" + "exact archived line\n".repeat(1800) + "END\n";
 const readTool = { name: "Read", input_schema: { type: "object", properties: { file_path: { type: "string" } } } };
@@ -38,6 +38,41 @@ function fixture(t) {
   return { root, archiveRoot, create, toggle, warnings, model, pack: create() };
 }
 const lastText = (body) => body.messages.at(-1).content[0].content[0].text;
+
+test("Pi and OpenCode summarize with native read instructions and separate session ledgers", async (t) => {
+  const { root, pack, model, archiveRoot } = fixture(t);
+  const uuid = "f10ce887-c29a-4919-a53c-b3755d96ce76";
+  for (const { kind, parameter, headers } of [
+    { kind: "pi", parameter: "path", headers: { "user-agent": "pi/1.10.0", "x-session-affinity": uuid } },
+    { kind: "opencode", parameter: "filePath", headers: { "x-opencode-session-id": "ses_fixture-42" } }
+  ]) {
+    const request = { headers: { host: "localhost:8082", ...headers }, socket: { remoteAddress: "127.0.0.1" } };
+    const body = addResult({ ...initial(uuid), metadata: undefined, tools: [{ name: "read", input_schema: { properties: {
+      [parameter]: { type: "string" }, offset: { type: "number" }, limit: { type: "number" }
+    } } }] }, "same-call", large, { call: { name: "bash" } });
+    const clientSession = getSummaryClientSession(request, body, 8082);
+    assert.equal(clientSession.kind, kind);
+    assert.equal(getSummaryClientSession({ ...request, headers: { ...request.headers, origin: "https://example.invalid" } }, body, 8082), undefined);
+    assert.equal((await pack.prepare(body)).body, body);
+    assert.equal((await pack.prepare(body, { clientSession: { kind } })).body, body);
+    await pack.prepare({ ...body, messages: body.messages.slice(0, 1) }, { clientSession });
+    const packed = await pack.prepare(body, { clientSession });
+    const text = lastText(packed.body);
+    assert.equal(packed.stats.summarized_results, 1);
+    assert.match(text, /use read with offset\/limit/);
+    const filename = JSON.parse(text.match(new RegExp(`${parameter}=("(?:[^"\\\\]|\\\\.)*")`))[1]);
+    assert.equal(path.dirname(path.dirname(filename)), archiveRoot);
+    assert.equal(fs.readFileSync(filename, "utf8"), large);
+    assert.match(path.basename(path.dirname(filename)), new RegExp(`^${kind}-[a-f0-9]{64}$`));
+    const replay = await pack.prepare(body, { clientSession });
+    assert.equal(lastText(replay.body), text);
+    const reading = addResult(body, "recall", large + "more", { call: { name: "read", input: { [parameter]: filename } } });
+    assert.equal(lastText((await pack.prepare(reading, { clientSession })).body), large + "more");
+  }
+  assert.equal(model.calls, 2);
+  assert.equal(fs.readdirSync(archiveRoot).length, 2);
+});
+
 const archiveFile = (text) => JSON.parse(text.match(/file_path=("(?:[^"\\]|\\.)*")/)[1]);
 
 function featureFixture(t) {
@@ -52,7 +87,7 @@ test("feature toggle defaults on in user HOME, CLI preserves other fields, and r
   const modulePath = path.resolve(__dirname, "../lib/online-summary");
   const scriptPath = path.resolve(__dirname, "../scripts/toggle-online-summary.js");
   const read = () => JSON.parse(execFileSync(process.execPath, ["-e", `const p = require(${JSON.stringify(modulePath)}); console.log(JSON.stringify({file:p.getFeatureConfigPath(),status:p.createOnlineSummary().getStatus()}));`], { cwd: home, env, encoding: "utf8" }));
-  assert.deepEqual(read(), { file: filename, status: { onlineSummary: true, summaryModel: null, summaryThreshold: 8192, summaryPrompt: null, archiveRetentionDays: 30, projectMemory: null, claudeLauncher: null } });
+  assert.deepEqual(read(), { file: filename, status: { onlineSummary: true, summaryModel: null, summaryThreshold: 8192, summaryPrompt: null, archiveRetentionDays: 30, projectMemory: null, claudeLauncher: null, requestSnapshots: false, consultPeer: false, consultPeerReview: false, consultPeerModel: null, consultPeerSecondModel: null, consultPeerPrompt: null, consultPeerSecondPrompt: null, consultRetentionDays: 30 } });
   execFileSync(process.execPath, [scriptPath, "status"], { cwd: home, env });
   assert.equal(fs.existsSync(path.dirname(filename)), false);
   fs.mkdirSync(path.dirname(filename), { mode: 0o700 });
@@ -342,7 +377,7 @@ test("summary model selection persists, is validated and can return to automatic
   assert.equal(fs.existsSync(filename), false);
   assert.deepEqual(await settings.configure({ summaryModel: "claude-haiku-5.5" }), { enabled: true, model: "claude-haiku-5.5", defaultModel: "gpt-6-luna", models, threshold: 8192, thresholds, ...prompts });
   await settings.configure({ onlineSummary: false, summaryThreshold: 8192 });
-  assert.deepEqual(getStatus(filename), { onlineSummary: false, summaryModel: "claude-haiku-5.5", summaryThreshold: 8192, summaryPrompt: null, archiveRetentionDays: 30, projectMemory: null, claudeLauncher: null });
+  assert.deepEqual(getStatus(filename), { onlineSummary: false, summaryModel: "claude-haiku-5.5", summaryThreshold: 8192, summaryPrompt: null, archiveRetentionDays: 30, projectMemory: null, claudeLauncher: null, requestSnapshots: false, consultPeer: false, consultPeerReview: false, consultPeerModel: null, consultPeerSecondModel: null, consultPeerPrompt: null, consultPeerSecondPrompt: null, consultRetentionDays: 30 });
   await assert.rejects(settings.configure({ summaryThreshold: 1000 }), { code: "INVALID_SUMMARY_THRESHOLD" });
   await assert.rejects(settings.configure({ summaryModel: "not-listed" }), { code: "UNKNOWN_SUMMARY_MODEL" });
   assert.equal(getStatus(filename).summaryModel, "claude-haiku-5.5");
@@ -353,7 +388,7 @@ test("summary model selection persists, is validated and can return to automatic
   assert.throws(() => setFeatures({ onlineSummary: "yes" }, filename));
   assert.throws(() => setFeatures({ summaryModel: "bad model id" }, filename));
   fs.writeFileSync(filename, JSON.stringify({ version: 1, summaryModel: "bad model id", summaryThreshold: 5000 }));
-  assert.deepEqual(getStatus(filename), { onlineSummary: true, summaryModel: null, summaryThreshold: 8192, summaryPrompt: null, archiveRetentionDays: 30, projectMemory: null, claudeLauncher: null });
+  assert.deepEqual(getStatus(filename), { onlineSummary: true, summaryModel: null, summaryThreshold: 8192, summaryPrompt: null, archiveRetentionDays: 30, projectMemory: null, claudeLauncher: null, requestSnapshots: false, consultPeer: false, consultPeerReview: false, consultPeerModel: null, consultPeerSecondModel: null, consultPeerPrompt: null, consultPeerSecondPrompt: null, consultRetentionDays: 30 });
   assert.equal(fs.existsSync(path.join(home, "other-cli-root")), false);
 });
 
@@ -572,6 +607,30 @@ test("claudeLauncher is off for a real symlinked feature file", { skip: process.
   assert.deepEqual(fs.readFileSync(real), original);
 });
 
+test("consult peer prompts are saved, validated and reset independently", (t) => {
+  const { filename } = featureFixture(t);
+  const prompts = () => {
+    const { consultPeerPrompt, consultPeerSecondPrompt } = getStatus(filename);
+    return [consultPeerPrompt, consultPeerSecondPrompt];
+  };
+  assert.deepEqual(prompts(), [null, null]);
+  setFeatures({ consultPeerPrompt: "Be strict.", summaryPrompt: "Summaries." }, filename);
+  assert.deepEqual(prompts(), ["Be strict.", null]);
+  setFeatures({ consultPeerSecondPrompt: "Find alternatives." }, filename);
+  for (const key of ["consultPeerPrompt", "consultPeerSecondPrompt"]) {
+    for (const invalid of ["  ", "x".repeat(9 * 1024)]) {
+      assert.throws(() => setFeatures({ [key]: invalid }, filename), (error) => error.code === "INVALID_SUMMARY_PROMPT");
+    }
+  }
+  assert.deepEqual(prompts(), ["Be strict.", "Find alternatives."]);
+  setFeatures({ consultPeerSecondPrompt: null }, filename);
+  assert.deepEqual(prompts(), ["Be strict.", null]);
+  setFeatures({ consultPeerSecondPrompt: "Find alternatives." }, filename);
+  setFeatures({ consultPeerPrompt: null }, filename);
+  assert.deepEqual(prompts(), [null, "Find alternatives."]);
+  assert.equal(getStatus(filename).summaryPrompt, "Summaries.");
+});
+
 for (const operation of ["getStatus", "setFeatures"]) {
   test(`${operation} rejects a target reporting both file and symlink without opening, reading or writing`, (t) => {
     const { filename } = featureFixture(t);
@@ -596,7 +655,7 @@ for (const operation of ["getStatus", "setFeatures"]) {
     assert.equal(stat.isSymbolicLink(), true);
     if (operation === "getStatus") {
       assert.deepEqual(getStatus(filename, fsImpl), { onlineSummary: false, summaryModel: null, summaryThreshold: 8192,
-        summaryPrompt: null, archiveRetentionDays: 0, projectMemory: false, claudeLauncher: false });
+        summaryPrompt: null, archiveRetentionDays: 0, projectMemory: false, claudeLauncher: false, requestSnapshots: false, consultPeer: false, consultPeerReview: false, consultPeerModel: null, consultPeerSecondModel: null, consultPeerPrompt: null, consultPeerSecondPrompt: null, consultRetentionDays: 0 });
     } else {
       assert.throws(() => setFeatures({ claudeLauncher: false }, filename, fsImpl), /Unsafe feature configuration file/);
     }
@@ -662,4 +721,43 @@ test("setFeatures leaves the file untouched when the resulting bytes are identic
   setFeatures({ claudeLauncher: true }, filename, spy);
   assert.deepEqual(writes, []);
   assert.equal(fs.statSync(filename).ino, before.ino);
+});
+
+test("superseded Read bytes count only older content reads fully covered by a later read of the same file", () => {
+  const read = (id, input) => ({ role: "assistant", content: [{ type: "tool_use", id, name: "Read", input }] });
+  const result = (id, text, extra = {}) => ({ role: "user", content: [{ type: "tool_result", tool_use_id: id, content: text, ...extra }] });
+  const lines = (from, count) => Array.from({ length: count }, (_, index) => `${String(from + index).padStart(6)}\tline`).join("\n");
+  const body = { messages: [
+    read("a", { file_path: "/repo/a.js" }), result("a", lines(1, 50)),                                // covered by "c"
+    read("b", { file_path: "/repo/a.js", offset: 3000, limit: 10 }), result("b", lines(3000, 10)),   // beyond default 2000-line read
+    read("c", { file_path: "/repo/x/../a.js" }), result("c", lines(1, 60)),                           // latest full read
+    read("d", { file_path: "/repo/a.js" }), result("d", "File unchanged since last read."),           // stub never supersedes
+    read("e", { file_path: "/repo/b.js", offset: 10, limit: 5 }), result("e", lines(10, 5)),         // covered by "f"
+    read("f", { file_path: "/repo/b.js", offset: 5, limit: 20 }), result("f", lines(5, 20)),
+    read("g", { file_path: "/repo/c.js" }), result("g", "error", { is_error: true }),
+    read("h", { file_path: "/repo/c.js" }), result("h", lines(1, 3))
+  ] };
+  assert.equal(measureSupersededReads(body), Buffer.byteLength(lines(1, 50)) + Buffer.byteLength(lines(10, 5)));
+  assert.equal(measureSupersededReads({ messages: [] }), 0);
+});
+
+test("the second peer setting round-trips through its own field without touching Peer A", async (t) => {
+  const { createConsultPeerSecondModelSettings, createConsultPeerModelSettings } = require("../lib/online-summary");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "second-peer-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const configFile = path.join(dir, "features.json");
+  const options = { configFile, getDefaultModel: async () => "gpt-6-luna", listModels: async () => ["gpt-6-luna", "claude-haiku-5.5"] };
+  const first = createConsultPeerModelSettings(options);
+  const second = createConsultPeerSecondModelSettings(options);
+  await first.configure({ consultPeerModel: "gpt-6-luna" });
+  assert.equal((await second.getStatus()).model, null);
+  assert.equal((await second.configure({ consultPeerSecondModel: "claude-haiku-5.5" })).model, "claude-haiku-5.5");
+  assert.equal(JSON.parse(fs.readFileSync(configFile, "utf8")).consultPeerSecondModel, "claude-haiku-5.5");
+  assert.equal((await first.getStatus()).model, "gpt-6-luna");
+  await assert.rejects(second.configure({ consultPeerModel: "gpt-6-luna" }), { status: 400 });
+  await assert.rejects(second.configure({ consultPeerSecondModel: "unknown-model" }), { code: "UNKNOWN_SUMMARY_MODEL" });
+  assert.throws(() => setFeatures({ consultPeerSecondModel: ["claude-haiku-5.5"] }, configFile), { code: "UNKNOWN_SUMMARY_MODEL" });
+  assert.equal((await second.configure({ consultPeerSecondModel: null })).model, null);
+  assert.equal("consultPeerSecondModel" in JSON.parse(fs.readFileSync(configFile, "utf8")), false);
+  assert.equal((await first.getStatus()).model, "gpt-6-luna");
 });

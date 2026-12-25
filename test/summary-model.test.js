@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createSummaryModel, pickModels, numberedInput, parseSummary, MAX_INPUT_BYTES, DEFAULT_PROMPT } = require("../lib/summary-model");
+const { prepareClaudePayload } = require("../lib/github-copilot");
 
 const catalog = (ids) => async () => ({ object: "list", data: ids.map((id) => ({ id, api: id.startsWith("claude-") ? "anthropic-messages" : id.startsWith("gpt-") ? "openai-responses" : "unsupported" })) });
 const reply = JSON.stringify({ summary: "build failed", highlights: [{ start: 2, end: 2, reason: "error" }] });
@@ -142,6 +143,24 @@ test("default model and selectable list come from the catalog without failing th
   assert.deepEqual(await broken.listModels(), []);
 });
 
+test("Z.ai and DeepSeek models can be chosen and called for summaries; NVIDIA Chat Completions models cannot", async () => {
+  const rows = [{ id: "zai-coding-cn/glm-5.3", api: "openai-completions", owned_by: "zai-coding-cn" },
+    { id: "deepseek/deepseek-flash", api: "openai-completions", owned_by: "deepseek" },
+    { id: "minimax/MiniMax-M3", api: "anthropic-messages", owned_by: "minimax" },
+    { id: "z-ai/glm5", api: "openai-completions", owned_by: "nvidia" }, { id: "claude-haiku-5.5", api: "anthropic-messages" }];
+  const tried = [];
+  const model = createSummaryModel({ getAvailableModels: async () => ({ object: "list", data: rows }),
+    getPreferredModel: () => "zai-coding-cn/glm-5.3",
+    requestModelImpl: async (body, { route }) => {
+      tried.push(body.model);
+      assert.equal(route.owned_by, "zai-coding-cn");
+      return { content: [{ type: "text", text: reply }] };
+    } });
+  assert.deepEqual(await model.listModels(), ["claude-haiku-5.5", "deepseek/deepseek-flash", "minimax/MiniMax-M3", "zai-coding-cn/glm-5.3"]);
+  assert.equal((await model.summarize("a\nb", null)).model, "zai-coding-cn/glm-5.3");
+  assert.deepEqual(tried, ["zai-coding-cn/glm-5.3"]);
+});
+
 test("complete tries Luna then Haiku with the given system prompt, ignores the preferred model and returns null when all fail", async () => {
   const requests = [];
   const fetchImpl = async () => { throw new Error("Completion must use the shared dispatcher"); };
@@ -185,4 +204,176 @@ test("a saved custom prompt replaces the built-in system prompt for GPT and Clau
   await summarize("a\nb", null);
   assert.deepEqual(systems, [DEFAULT_PROMPT, DEFAULT_PROMPT]);
   assert.match(DEFAULT_PROMPT, /Reply with JSON only/);
+});
+
+test("consult completions use the chosen model, multi-turn input, cache hints and stream deltas", async () => {
+  const requests = [];
+  const model = createSummaryModel({ getAvailableModels: catalog(["gpt-6-luna", "claude-haiku-5.5", "nvidia/test"]),
+    requestModelImpl: async (body, options) => {
+      requests.push({ body, options });
+      await options.onEvent?.({ type: "thinking_delta", delta: "weighing" });
+      await options.onEvent?.({ type: "text_delta", delta: "answer" });
+      return { content: [{ type: "thinking", thinking: "weighing" }, { type: "text", text: "answer" }] };
+    } });
+  const input = [{ role: "user", content: "q1" }, { role: "assistant", content: "a1" }, { role: "user", content: "q2" }];
+  const thinking = [];
+  const text = [];
+  const result = await model.complete({ system: "peer system", input, model: "nvidia/test", cacheKey: "k".repeat(64),
+    onThinking: (delta) => thinking.push(delta), onText: (delta) => text.push(delta) });
+  // 只返回正文；思考增量只交给回调。
+  assert.deepEqual(result, { model: "nvidia/test", text: "answer" });
+  assert.deepEqual(thinking, ["weighing"]);
+  assert.deepEqual(text, ["answer"]);
+  const { body, options } = requests[0];
+  assert.equal(body.model, "nvidia/test");
+  assert.equal(body.system, "peer system");
+  assert.equal(body.prompt_cache_key, "consult-" + "k".repeat(48));
+  assert.deepEqual(body.messages.slice(0, 2), input.slice(0, 2));
+  assert.deepEqual(body.messages[2], { role: "user", content: [{ type: "text", text: "q2", cache_control: { type: "ephemeral" } }] });
+  assert.equal(options.route.id, "nvidia/test");
+  // 调用方的对话数组不被修改。
+  assert.deepEqual(input[2], { role: "user", content: "q2" });
+  // 不传 model 时仍是原来的 Luna/Haiku 顺序，也不带缓存键。
+  await model.complete({ system: "s", input: "i" });
+  assert.equal(requests[1].body.model, "gpt-6-luna");
+  assert.equal(requests[1].body.prompt_cache_key, undefined);
+  assert.equal(requests[1].options.onEvent, undefined);
+  assert.deepEqual(await model.listConsultModels(), ["claude-haiku-5.5", "gpt-6-luna", "nvidia/test"]);
+});
+
+test("Copilot consult requests use a one-hour cache for text and content blocks only on the Copilot route", async () => {
+  const sent = [];
+  const copilot = "claude-haiku-5.5";
+  const minimax = "minimax/test";
+  const model = createSummaryModel({ getAvailableModels: async () => ({ data: [
+    { id: copilot, api: "anthropic-messages", owned_by: "github-copilot" },
+    { id: minimax, api: "anthropic-messages", owned_by: "minimax" }
+  ] }), requestModelImpl: async (body) => { sent.push(body); return { content: [{ type: "text", text: "ok" }] }; } });
+  const text = { type: "text", text: "check" };
+  for (const content of [text.text, [text]]) {
+    await model.complete({ model: copilot, system: "peer system", input: [{ role: "user", content }], cacheKey: "k" });
+  }
+  await model.complete({ model: minimax, system: "peer system", input: "check", cacheKey: "k" });
+  await model.complete({ model: copilot, system: "maintenance system", input: "check" });
+  assert.equal(sent.length, 4);
+  const long = { type: "ephemeral", ttl: "1h" };
+  for (const body of sent.slice(0, 2)) {
+    assert.deepEqual(body.messages[0].content, [{ ...text, cache_control: long }]);
+    const payload = prepareClaudePayload(body);
+    assert.deepEqual(payload.system[0].cache_control, long);
+    assert.deepEqual(payload.messages[0].content, [{ ...text, cache_control: long }]);
+  }
+  assert.deepEqual(sent[2].messages[0].content, [{ ...text, cache_control: { type: "ephemeral" } }]);
+  assert.equal(sent[3].messages[0].content, "check");
+});
+
+test("peer review runs one Anthropic-format tool loop, replays assistant blocks verbatim and keeps the shared replay cache untouched", async () => {
+  const requests = [];
+  const executed = [];
+  const firstContent = [
+    { type: "text", text: "Inspecting." },
+    { type: "tool_use", id: "call_a", name: "read", input: { path: "a.js" } },
+    { type: "tool_use", id: "call_b", name: "grep", input: { pattern: "x" } },
+    { type: "thinking", thinking: "", signature: "carrier-from-gpt" }
+  ];
+  const model = createSummaryModel({ getAvailableModels: async () => ({ data: [] }),
+    requestModelImpl: async (body, options) => {
+      requests.push({ body: structuredClone(body), options });
+      return requests.length === 1 ? { content: firstContent, stop_reason: "tool_use" } : { content: [{ type: "text", text: "Review complete" }], stop_reason: "end_turn" };
+    } });
+  const review = { available: () => true, open: async () => async (name, args) => { executed.push([name, args]); return `${name} output`; } };
+  assert.deepEqual(await model.complete({ system: "s", input: [{ role: "user", content: "check" }], model: "gpt-6.2-sol", cacheKey: "k".repeat(64), review, effort: "high" }),
+    { model: "gpt-6.2-sol", text: "Review complete" });
+  assert.deepEqual(executed, [["read", { path: "a.js" }], ["grep", { pattern: "x" }]]);
+  assert.equal(requests.length, 2);
+  for (const { body, options } of requests) {
+    assert.deepEqual(body.tools.map((tool) => tool.name), ["read", "grep", "find", "ls", "diff"]);
+    assert.deepEqual(body.output_config, { effort: "high" });
+    assert.equal(options.remember, true);
+    assert.equal(options.replayCache, false);
+  }
+  const [assistant, results] = requests[1].body.messages.slice(-2);
+  assert.deepEqual(assistant, { role: "assistant", content: firstContent });
+  assert.deepEqual(results.content, [
+    { type: "tool_result", tool_use_id: "call_a", content: "read output" },
+    { type: "tool_result", tool_use_id: "call_b", content: "grep output", cache_control: { type: "ephemeral" } }]);
+});
+
+test("peer review requires an explicit model and conversation, and plain calls send no tools, effort or replay", async () => {
+  const requests = [];
+  const model = createSummaryModel({ getAvailableModels: async () => ({ data: [] }),
+    requestModelImpl: async (body, options) => { requests.push({ body, options }); return { content: [{ type: "text", text: "ok" }] }; } });
+  const review = { available: () => true, open: async () => assert.fail("not opened") };
+  assert.equal(await model.complete({ system: "s", input: [{ role: "user", content: "q" }], cacheKey: "k", review }), null);
+  assert.equal(await model.complete({ system: "s", input: [{ role: "user", content: "q" }], model: "gpt-6.2-sol", review }), null);
+  assert.equal(requests.length, 0);
+  await model.complete({ system: "s", input: [{ role: "user", content: "q" }], model: "gpt-6.2-sol", cacheKey: "k" });
+  assert.equal("tools" in requests[0].body, false);
+  assert.equal("output_config" in requests[0].body, false);
+  assert.equal(requests[0].options.remember, false);
+});
+
+test("supportsTools reports catalog rows that explicitly lack tool support", async () => {
+  const model = createSummaryModel({ getAvailableModels: async () => ({ data: [
+    { id: "nvidia/no-tools", api: "openai-completions", owned_by: "nvidia", supports_tools: false },
+    { id: "nvidia/tools", api: "openai-completions", owned_by: "nvidia", supports_tools: true },
+    { id: "gpt-6.2-sol", api: "openai-responses" }] }) });
+  assert.equal(await model.supportsTools("nvidia/no-tools"), false);
+  assert.equal(await model.supportsTools("nvidia/tools"), true);
+  assert.equal(await model.supportsTools("gpt-6.2-sol"), true);
+});
+
+test("effort turns on adaptive thinking only for API-key providers", async () => {
+  const sent = [];
+  const model = createSummaryModel({ getAvailableModels: async () => ({ data: [
+    { id: "zai/glm-5.3", api: "openai-completions", owned_by: "zai" }, { id: "gpt-6.2-sol", api: "openai-responses", owned_by: "openai" },
+    { id: "claude-haiku-5.5", api: "anthropic-messages", owned_by: "github-copilot" }] }),
+  requestModelImpl: async (body) => { sent.push(body); return { content: [{ type: "text", text: "ok" }] }; } });
+  for (const id of ["zai/glm-5.3", "gpt-6.2-sol", "claude-haiku-5.5"]) await model.complete({ system: "s", input: "q", model: id, effort: "high" });
+  await model.complete({ system: "s", input: "q", model: "zai/glm-5.3" });
+  assert.deepEqual(sent.map((body) => body.thinking), [{ type: "adaptive" }, undefined, undefined, undefined]);
+  assert.deepEqual(sent.map((body) => body.output_config), [{ effort: "high" }, { effort: "high" }, { effort: "high" }, undefined]);
+});
+
+test("a deadline that fires during route lookup never dispatches the request", async () => {
+  let release;
+  const lookup = new Promise((resolve) => { release = resolve; });
+  const sent = [];
+  const model = createSummaryModel({ getAvailableModels: async () => { await lookup; return { data: [{ id: "gpt-6.2-sol", api: "openai-responses" }] }; },
+    requestModelImpl: async (body) => { sent.push(body); return { content: [{ type: "text", text: "late" }] }; } });
+  const pending = model.complete({ system: "s", input: "q", model: "gpt-6.2-sol", timeoutMs: 20 });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  release();
+  assert.equal(await pending, null);
+  assert.equal(sent.length, 0);
+});
+
+test("review never runs on a peer whose route lacks tools, even if the model changed after the HTTP check", async () => {
+  const sent = [];
+  const model = createSummaryModel({ getAvailableModels: async () => ({ data: [{ id: "nvidia/no-tools", api: "openai-completions", owned_by: "nvidia", supports_tools: false }] }),
+    requestModelImpl: async (body) => { sent.push(body); return { content: [{ type: "text", text: "prose without reading" }] }; } });
+  const review = { available: () => true, open: async () => async () => "file" };
+  // 带原因的"审查不可用"，而不是看起来像超时的 null；模型从未被调用。
+  await assert.rejects(model.complete({ system: "s", input: [{ role: "user", content: "q" }], model: "nvidia/no-tools", cacheKey: "k", review }),
+    { code: "REVIEW_UNAVAILABLE", message: /nvidia\/no-tools: the model does not support tools/ });
+  assert.equal(sent.length, 0);
+});
+
+test("a review that cannot open passes its explanation through instead of returning null", async () => {
+  const model = createSummaryModel({ getAvailableModels: async () => ({ data: [] }), requestModelImpl: async () => assert.fail("no model call") });
+  const review = { available: () => true, open: async () => { throw Object.assign(new Error("Git is not installed"), { code: "REVIEW_UNAVAILABLE" }); } };
+  await assert.rejects(model.complete({ system: "s", input: [{ role: "user", content: "q" }], model: "gpt-6.2-sol", cacheKey: "k".repeat(64), review }),
+    { code: "REVIEW_UNAVAILABLE", message: "Git is not installed" });
+});
+
+test("consult image blocks reach the transport unchanged with the cache breakpoint on the trailing text", async () => {
+  const requests = [];
+  const model = createSummaryModel({ getAvailableModels: catalog(["nvidia/test"]),
+    requestModelImpl: async (body, options) => { requests.push({ body, options }); return { content: [{ type: "text", text: "seen" }] }; } });
+  const image = { type: "image", source: { type: "base64", media_type: "image/png", data: "iVBORw==" } };
+  const input = [{ role: "user", content: [image, { type: "text", text: "look" }] }];
+  assert.deepEqual(await model.complete({ system: "s", input, model: "nvidia/test", cacheKey: "k".repeat(64) }), { model: "nvidia/test", text: "seen" });
+  assert.deepEqual(requests[0].body.messages, [{ role: "user", content: [image, { type: "text", text: "look", cache_control: { type: "ephemeral" } }] }]);
+  // 会议模式下两位共用同一份历史，调用方的输入不被改写。
+  assert.equal(input[0].content[1].cache_control, undefined);
 });

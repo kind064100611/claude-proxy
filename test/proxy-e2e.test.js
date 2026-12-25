@@ -90,6 +90,7 @@ for (const platform of ["mac", "windows"]) {
     const setup = nativeRequire("../lib/claude-setup");
     const auth = nativeRequire("../lib/auth-server");
     const observations = nativeRequire("../lib/online-summary");
+    let arkCatalogReads = 0;
     const context = {
       require: (name) => {
         if (name === "http") return { createServer: (handler) => { server = http.createServer(handler); return server; } };
@@ -111,13 +112,31 @@ for (const platform of ["mac", "windows"]) {
           return { enqueue: () => { throw new Error("Unexpected maintenance job in provider routing test"); } };
         } };
         if (name === "../lib/credential-store") return { defaultStore: store };
+        if (name === "../lib/pi-auth") return { ...nativeRequire(name), readProviderApiKey: (provider, options) =>
+          nativeRequire(name).readProviderApiKey(provider, { ...options, env: {} }) };
+        if (name === "../lib/ark-catalog") {
+          const ark = nativeRequire(name);
+          return { ...ark, createArkCatalog: (options) => ark.createArkCatalog({ ...options, fetchImpl: async (url, init) => {
+            assert.equal(url, `${ark.ARK_BASE_URL}/models`);
+            assert.equal(init.headers.Authorization, "Bearer fixture-ark-only-key");
+            arkCatalogReads++;
+            return Response.json({ object: "list", data: [{ id: "doubao-test", task_type: ["TextGeneration"],
+              modalities: { input_modalities: ["text"], output_modalities: ["text"] } }] });
+          } }) };
+        }
         if (name === "../lib/model-discovery") return { createModelDiscovery: ({ gptOnly = false } = {}) => Object.assign(async (options) => {
           discoveryOptions.push({ ...options, gptOnly });
           return { object: "list", data: gptOnly ? [{ id: "gpt-test", owned_by: "openai", api: "openai-responses", context_window: 872000 }]
             : [{ id: "gpt-test", owned_by: "openai", api: "openai-responses" }, { id: "claude-sonnet-test", owned_by: "github-copilot", api: "anthropic-messages" },
-              { id: "vendor/model-test", owned_by: "nvidia", api: "openai-completions" }] };
+              { id: "vendor/model-test", owned_by: "nvidia", api: "openai-completions" },
+              ...["volcengine-ark", "anthropic/volcengine-ark[1m]", "volcengine-ark/foreign"].map((id) =>
+                ({ id, owned_by: "nvidia", api: "openai-completions" }))] };
         }, { invalidate: () => invalidations.push(gptOnly) }) };
         if (name === "../lib/auth-server") return { createAuthRouter: (options) => { authOptions = options; router = auth.createAuthRouter(options); return router; } };
+        if (name === "../lib/opencode-config") return { createOpenCodeConfig: (options) =>
+          nativeRequire(name).createOpenCodeConfig({ ...options, home: root, env: {}, fetchImpl: async () => Response.json({
+            nvidia: { id: "nvidia", api: "https://integrate.api.nvidia.com/v1", models: { "vendor/model-test": { id: "vendor/model-test", limit: { context: 200000 } } } }
+          }) }) };
         if (name === "../lib/claude-setup") return { ...setup, getClaudeConfigRoot: () => configRoot,
           createClaudeSetup: (options) => setup.createClaudeSetup({ ...options, env: {}, configRoot,
             platform: platform === "windows" ? "win32" : "darwin",
@@ -133,7 +152,9 @@ for (const platform of ["mac", "windows"]) {
         if (name === "../lib/online-summary") return { ...observations,
           createOnlineSummary: (options) => observations.createOnlineSummary({
             ...options, configFile: path.join(root, "features.json"), archiveRoot: path.join(root, "observations") }),
-          createSummarySettings: (options) => observations.createSummarySettings({ ...options, configFile: path.join(root, "features.json") }) };
+          createSummarySettings: (options) => observations.createSummarySettings({ ...options, configFile: path.join(root, "features.json") }),
+          createConsultPeerModelSettings: (options) => observations.createConsultPeerModelSettings({ ...options, configFile: path.join(root, "features.json") }),
+          createConsultPeerSecondModelSettings: (options) => observations.createConsultPeerSecondModelSettings({ ...options, configFile: path.join(root, "features.json") }) };
         if (name === "../lib/pi-model") return { requestPiModel: (body, options) => requestPiModel(body, {
           ...options, fetchImpl: body.model.startsWith("claude-") ? copilotFetch : openaiFetch,
           loadAuth: async () => body.model.startsWith("claude-")
@@ -158,8 +179,10 @@ for (const platform of ["mac", "windows"]) {
             }
           }) };
         }
-        if (name === "../lib/pi-capabilities") return { ...nativeRequire(name), countTokens: (body, req, res) => copilot.forwardClaudeCount(body, req, res, {
-          fetchImpl: copilotFetch, loadAuth: async () => ({ token: "mock-only", baseUrl: "https://mock.example" }) }) };
+        if (name === "../lib/pi-capabilities") return { ...nativeRequire(name), countTokens: (body, req, res, capabilities) =>
+          body.model.startsWith("volcengine-ark/") ? nativeRequire(name).countTokens(body, req, res, capabilities)
+            : copilot.forwardClaudeCount(body, req, res, { fetchImpl: copilotFetch,
+              loadAuth: async () => ({ token: "mock-only", baseUrl: "https://mock.example" }) }) };
         return nativeRequire(name);
       },
       __filename: filename, __dirname: path.dirname(filename), process, Buffer, URL, setTimeout, clearTimeout, setInterval, clearInterval,
@@ -180,6 +203,32 @@ for (const platform of ["mac", "windows"]) {
     t.after(async () => { router.close(); server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); fs.rmSync(root, { recursive: true, force: true }); });
     const base = `http://127.0.0.1:${port}`;
     assert.equal((await (await fetch(base + "/health")).json()).status, "ok");
+    // /v1/consult 只接受本机、非浏览器的 JSON；功能关闭时直接回复，不调用模型、不写文件，也不带通配 CORS。
+    const consult = (headers, body = JSON.stringify({ session: "session-e2e-1", topic: "t", message: "m" })) => new Promise((resolve, reject) => {
+      const req = http.request({ hostname: "127.0.0.1", port, path: "/v1/consult", method: "POST",
+        headers: { "Content-Type": "application/json", ...headers } }, (res) => {
+        let text = "";
+        res.on("data", (chunk) => { text += chunk; });
+        res.on("end", () => resolve({ status: res.statusCode, text, cors: res.headers["access-control-allow-origin"] }));
+      });
+      req.on("error", reject);
+      req.end(body);
+    });
+    assert.equal((await consult({ Origin: "http://evil.test" })).status, 403);
+    assert.equal((await consult({ "Sec-Fetch-Site": "cross-site" })).status, 403);
+    assert.equal((await consult({ Host: "evil.test" })).status, 403);
+    assert.equal((await consult({ "Content-Type": "text/plain" })).status, 403);
+    assert.equal((await consult({}, "{bad")).status, 400);
+    assert.equal((await consult({}, JSON.stringify({ session: "x", topic: "t", message: "m" }))).status, 400);
+    const consultOff = await consult({});
+    assert.equal(consultOff.status, 200);
+    assert.equal(consultOff.cors, undefined);
+    assert.match(JSON.parse(consultOff.text).text, /turned off/);
+    const withRoot = (reviewRoot) => JSON.stringify({ session: "session-e2e-1", topic: "t", message: "m", reviewRoot });
+    const reviewOff = await consult({}, withRoot(root));
+    assert.equal(reviewOff.status, 403);
+    assert.match(JSON.parse(reviewOff.text).error, /code review is off/);
+    assert.equal((await consult({}, withRoot(true))).status, 400);
     assert.equal((await fetch(base + "/features")).status, 200);
     const page = await fetch(base + "/login");
     const nonce = (await page.text()).match(/nonce="([a-zA-Z0-9_-]+)"/)[1];
@@ -213,6 +262,30 @@ for (const platform of ["mac", "windows"]) {
     assert.deepEqual(await (await fetch(base + "/v1/models")).json(), models, "GPT-only requests must not narrow the /model menu");
     authOptions.onCredentialsChanged();
     assert.deepEqual(invalidations.sort(), [false, true], "credential changes invalidate both independent caches");
+    const arkProvider = "volcengine-ark";
+    const apiKey = "fixture-ark-only-key";
+    const saveArk = (fields) => fetch(base + "/api/auth/provider-key/configure", { method: "POST", headers, body: JSON.stringify({ provider: arkProvider, ...fields }) });
+    assert.equal((await saveArk({ apiKey })).status, 200);
+    assert.deepEqual(store.readAuth()[arkProvider], { type: "api_key", key: apiKey });
+    assert.deepEqual(await (await fetch(base + "/v1/models", { headers: { Origin: "http://foreign.test" } })).json(), models);
+    assert.equal(arkCatalogReads, 0);
+    const arkModel = "anthropic/volcengine-ark/doubao-test";
+    const arkModels = (await (await fetch(base + "/v1/models")).json()).data;
+    assert.equal(arkModels.at(-1).id, arkModel);
+    assert.equal(arkModels.at(-1).supports_tools, false);
+    assert.equal(arkCatalogReads, 1);
+    const countArk = (model, headers = {}) => fetch(base + "/v1/messages/count_tokens", { method: "POST",
+      headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify({ model, messages: [{ role: "user", content: "Count me" }] }) });
+    const arkCount = await countArk(arkModel);
+    assert.equal(arkCount.headers.get("x-token-count-method"), "conservative-utf8-estimate");
+    assert.ok((await arkCount.json()).input_tokens > 0);
+    assert.equal((await countArk(arkModel, { Origin: "http://foreign.test" })).status, 403);
+    assert.equal((await countArk("anthropic/volcengine-ark/ep-unknown")).status, 200);
+    assert.equal(arkCatalogReads, 1, "explicit IDs never await the catalog");
+    assert.equal((await saveArk({ modelId: "ep-private" })).status, 200);
+    assert.equal((await (await fetch(base + "/v1/models")).json()).data.at(-1).id, "anthropic/volcengine-ark/ep-private");
+    assert.equal((await saveArk({ remove: true })).status, 200);
+    assert.deepEqual(await (await fetch(base + "/v1/models")).json(), models);
     const image = { type: "image", source: { type: "base64", media_type: "image/png", data: "AA==" } };
     for (const model of ["anthropic/openai/gpt-test", "anthropic/claude-sonnet-test"]) {
       for (const stream of [false, true]) {
@@ -365,7 +438,19 @@ for (const platform of ["mac", "windows"]) {
     settings.permissions = { allow: ["Read"], deny: ["WebFetch"] };
     const settingsBeforeWebAccess = Buffer.from(JSON.stringify(settings, null, 2) + "\n");
     fs.writeFileSync(settingsFile, settingsBeforeWebAccess);
-    assert.doesNotMatch(await (await fetch(base + "/login")).text(), /web-access-enabled|web-access\/configure/);
+    const loginPage = await (await fetch(base + "/login")).text();
+    assert.match(loginPage, /id="opencode-web-access-enabled"/);
+    assert.doesNotMatch(loginPage, /id="web-access-enabled"|"\/api\/auth\/web-access\/configure"/);
+    const configureOpenCode = await fetch(base + "/api/auth/opencode/configure", { method: "POST", headers, body: "{}" });
+    assert.equal(configureOpenCode.status, 200);
+    const openCodePath = path.join(root, ".config", "opencode", "opencode.jsonc");
+    const openCodeModels = JSON.parse(fs.readFileSync(openCodePath, "utf8")).provider["claude-proxy"].models;
+    assert.deepEqual(Object.keys(openCodeModels), ["anthropic/claude-sonnet-test", "anthropic/openai/gpt-test", "anthropic/vendor/model-test"]);
+    assert.equal(openCodeModels["anthropic/vendor/model-test"].limit.context, 200000);
+    const openCodeResult = await fetch(base + "/v1/messages", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "anthropic/openai/gpt-test", max_tokens: 100, messages: [{ role: "user", content: "OpenCode fixture" }] }) });
+    assert.equal(openCodeResult.status, 200);
+    await openCodeResult.json();
     assert.equal(Object.hasOwn(state, "webAccess"), false);
     const obsolete = await fetch(base + "/api/auth/web-access/configure", { method: "POST", headers, body: '{"enabled":true}' });
     assert.equal(obsolete.status, 404);

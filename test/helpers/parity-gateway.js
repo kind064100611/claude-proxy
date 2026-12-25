@@ -39,8 +39,11 @@ async function parityGateway(t, { old, route, routes = [route], auth, loadAuth =
     process: { env: {}, platform: process.platform }, console: { log: onLog, warn() {}, error() {} } });
   const stubs = new Map([
     ["lib/model-discovery.js", { createModelDiscovery: () => async () => ({ data: routes }) }],
-    ["lib/online-summary.js", { createOnlineSummary: () => ({ prepare: async (body) => ({ body, stats: {} }), getStatus: () => ({}) }), createSummarySettings: () => ({}) }],
+    ["lib/online-summary.js", { createOnlineSummary: () => ({ prepare: async (body) => ({ body, stats: {} }), getStatus: () => ({}) }), createSummarySettings: () => ({}), createConsultPeerModelSettings: () => ({}), createConsultPeerSecondModelSettings: () => ({}), measureSupersededReads: () => 0, setFeatures: () => {}, RETENTION_OPTIONS: [] }],
+    ["lib/consult-peer.js", { createConsultPeer: () => ({ cleanup: async () => 0 }), SYSTEM_PROMPT: "", MAX_ROUND_IMAGE_BYTES: 6 * 1024 * 1024 }],
+    ["lib/consult-peer-install.js", { createConsultPeerInstaller: () => ({}) }],
     ["lib/summary-model.js", { createSummaryModel: () => ({}) }],
+    ["lib/request-snapshots.js", { createRequestSnapshots: () => ({ record() {}, start() {} }) }],
     ["lib/credential-store.js", { defaultStore: {} }],
     ["lib/auth-server.js", { createAuthRouter: () => async () => false }],
     ["lib/claude-setup.js", { createClaudeSetup: () => ({}), getClaudeConfigRoot: () => fixtureRoot }],

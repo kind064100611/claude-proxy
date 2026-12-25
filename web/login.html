@@ -17,21 +17,13 @@
     }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; padding: 36px 16px; }
-    main { width: min(100%, 760px); margin: 0 auto; }
+    main { width: min(100%, 1080px); margin: 0 auto; }
     h1 { margin: 0 0 8px; font-size: clamp(1.55rem, 4vw, 2rem); }
     h2 { margin: 0 0 8px; font-size: 1.15rem; }
     p { line-height: 1.6; }
     .intro { color: #526176; margin: 0 0 22px; }
     .card { background: #fff; border: 1px solid #dce2ec; border-radius: 14px; padding: 20px; margin: 14px 0; box-shadow: 0 3px 14px rgb(24 39 75 / 5%); }
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    #nvidia-keys { list-style: none; padding: 0; }
-    #nvidia-keys li { margin: 8px 0; display: flex; align-items: center; gap: 4px; }
-    #nvidia-keys li[draggable="true"] { cursor: grab; }
-    #nvidia-keys li.dragging { opacity: .5; }
-    #nvidia-keys li.drag-over { outline: 2px dashed #2457c5; outline-offset: 2px; }
-    #nvidia-keys .key-label { flex: none; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .95rem; }
-    button.key-remove { min-height: 24px; width: 24px; padding: 0; border-radius: 6px; background: transparent; color: #526176; font-size: 1.1rem; line-height: 1; display: inline-flex; align-items: center; justify-content: center; transform: translateY(1px); }
-    button.key-remove:hover { background: #fdeaea; color: #b42318; }
     .status { color: #526176; margin: 4px 0 12px; }
     .status[data-kind="success"] { color: #137044; }
     .status[data-kind="error"] { color: #b42318; }
@@ -46,12 +38,49 @@
     label { display: block; font-weight: 650; margin: 12px 0 6px; }
     .toggle { display: flex; align-items: center; gap: 10px; font-weight: 650; margin: 12px 0; }
     .toggle input { width: 20px; height: 20px; margin: 0; }
-    select, input[type="password"] { width: 100%; min-height: 44px; border: 1px solid #aab5c6; border-radius: 8px; padding: 8px 12px; background: Canvas; color: CanvasText; font: inherit; }
+    select, input[type="password"], #volcengine-ark-model-id { width: 100%; min-height: 44px; border: 1px solid #aab5c6; border-radius: 8px; padding: 8px 12px; background: Canvas; color: CanvasText; font: inherit; }
     input[type="password"] { margin-bottom: 12px; }
     select:disabled, textarea:disabled, input:disabled { opacity: .62; cursor: not-allowed; }
     textarea { width: 100%; min-height: 130px; resize: vertical; border: 1px solid #aab5c6; border-radius: 8px; padding: 12px; background: Canvas; color: CanvasText; font: 14px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
     .hint, .footnote { color: #526176; font-size: .92rem; }
     .summary { border-radius: 8px; background: #eef3fb; padding: 12px; overflow-wrap: anywhere; }
+    .tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; border-bottom: 1px solid #dce2ec; margin-bottom: 4px; }
+    .tabs .tab { flex: none; white-space: nowrap; background: transparent; color: inherit; border-radius: 8px 8px 0 0; border-bottom: 3px solid transparent; }
+    .tabs .tab:focus-visible { outline-offset: -3px; }
+    .tabs .tab[aria-selected="true"] { border-bottom-color: #2457c5; color: #2457c5; }
+    [role="tabpanel"][hidden] { display: none; }
+    h3 { margin: 18px 0 8px; font-size: 1rem; }
+    .table-wrap { overflow-x: auto; }
+    main:has(#panel-sessions:not([hidden])), main:has(#panel-consults:not([hidden])) { width: min(100%, 1280px); }
+    .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .75rem; font-weight: 650; color: #8a5300; background: #fff1d6; border: 1px solid #f0c36d; }
+    #consult-turns { max-height: 75vh; overflow-y: auto; }
+    .consult-turn { margin: 0 0 18px; }
+    .consult-turn h3 { margin: 0 0 6px; font-size: .95rem; }
+    .consult-turn pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 8px; padding: 10px; background: #f6f8fb; border-radius: 6px; font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .consult-turn details summary { cursor: pointer; margin: 0 0 6px; color: #526176; }
+    .consult-turn details pre { max-height: 40vh; overflow-y: auto; }
+    .consult-live h3::after { content: " · live"; color: #c26b00; }
+    .sessions { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: 14px; align-items: start; }
+    .session-list { padding: 8px; max-height: 75vh; overflow-y: auto; }
+    .session-list ul { list-style: none; margin: 0; padding: 0; }
+    .session-list button { display: block; width: 100%; min-height: 0; margin: 0 0 6px; padding: 10px; text-align: left; font-weight: 400; background: transparent; color: inherit; border: 1px solid transparent; }
+    .session-list button:hover { background: #eef3fb; }
+    .session-list button[aria-current="true"] { border-color: #2457c5; background: #eef3fb; }
+    .session-list strong { display: block; font-size: .92rem; overflow-wrap: anywhere; }
+    .session-list span { display: block; color: #526176; font-size: .82rem; overflow-wrap: anywhere; }
+    .session-view { min-width: 0; }
+    .session-view pre { margin: 0; max-height: 75vh; overflow: auto; font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre; }
+    @media (max-width: 820px) { .sessions { grid-template-columns: 1fr; } }
+    @media (prefers-color-scheme: dark) {
+      .session-list button:hover, .session-list button[aria-current="true"] { background: #2a374b; }
+      .session-list span { color: #b2bfd2; }
+      .badge { color: #ffd38a; background: #3a2c12; border-color: #7a5a1f; }
+      .consult-turn pre { background: #111722; color: #e7edf7; border: 1px solid #364254; }
+      .consult-turn details summary { color: #b2bfd2; }
+    }
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e4e8ef; white-space: nowrap; }
+    td.num, th.num { text-align: right; }
     @media (prefers-color-scheme: dark) {
       :root { background: #111722; color: #e7edf7; }
       .intro, .status, .hint, .footnote { color: #b2bfd2; }
@@ -75,11 +104,26 @@
       <p class="intro">Manage accounts on this computer. ChatGPT and Copilot use official device authorization: enter your password only on the official website. Access tokens are never displayed, and credentials are stored locally.</p>
     </header>
 
+    <nav class="tabs" role="tablist" aria-label="Page sections">
+      <button id="tab-login" class="tab" type="button" role="tab" aria-controls="panel-login" aria-selected="true">Login</button>
+      <button id="tab-settings" class="tab" type="button" role="tab" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Settings</button>
+      <button id="tab-claude-code" class="tab" type="button" role="tab" aria-controls="panel-claude-code" aria-selected="false" tabindex="-1">Claude Code</button>
+      <button id="tab-cache" class="tab" type="button" role="tab" aria-controls="panel-cache" aria-selected="false" tabindex="-1">Prompt Cache</button>
+      <button id="tab-sessions" class="tab" type="button" role="tab" aria-controls="panel-sessions" aria-selected="false" tabindex="-1">Sessions</button>
+      <button id="tab-consults" class="tab" type="button" role="tab" aria-controls="panel-consults" aria-selected="false" tabindex="-1">Consults</button>
+      <button id="tab-opencode" class="tab" type="button" role="tab" aria-controls="panel-opencode" aria-selected="false" tabindex="-1">OpenCode</button>
+      <button id="tab-pi" class="tab" type="button" role="tab" aria-controls="panel-pi" aria-selected="false" tabindex="-1">Pi</button>
+    </nav>
+
+    <div id="panel-login" role="tabpanel" aria-labelledby="tab-login">
     <section class="card" aria-labelledby="chatgpt-heading">
       <h2 id="chatgpt-heading">ChatGPT</h2>
       <p id="chatgpt-status" class="status" role="status" aria-live="polite">Loading login status…</p>
       <p class="hint">Authorize your device on the official OpenAI website. Do not enter your password here.</p>
-      <button id="chatgpt-start" type="button">Login ChatGPT</button>
+      <div class="row">
+        <button id="chatgpt-start" type="button">Login ChatGPT</button>
+        <button id="chatgpt-logout" class="secondary" type="button" disabled hidden>Logout</button>
+      </div>
       <div id="chatgpt-flow" class="flow" hidden>
         <p>Complete device authorization on the official OpenAI website:</p>
         <p id="chatgpt-code" class="code"></p>
@@ -95,7 +139,10 @@
       <h2 id="copilot-heading">GitHub Copilot</h2>
       <p id="copilot-status" class="status" role="status" aria-live="polite">Loading login status…</p>
       <p class="hint">Authorize your device on the official GitHub website. Do not enter your password here.</p>
-      <button id="copilot-start" type="button">Login Copilot</button>
+      <div class="row">
+        <button id="copilot-start" type="button">Login Copilot</button>
+        <button id="copilot-logout" class="secondary" type="button" disabled hidden>Logout</button>
+      </div>
       <div id="copilot-flow" class="flow" hidden>
         <p>Complete device authorization on the official GitHub website:</p>
         <p id="copilot-code" class="code"></p>
@@ -110,24 +157,40 @@
     <section class="card" aria-labelledby="nvidia-heading">
       <h2 id="nvidia-heading">NVIDIA Build</h2>
       <p id="nvidia-status" class="status" role="status" aria-live="polite">Loading NVIDIA Build status…</p>
-      <p class="hint">Create a key at <a href="https://build.nvidia.com/settings/api-keys" target="_blank" rel="noopener noreferrer">NVIDIA Build</a>. The local proxy checks it with NVIDIA and saves it in the local credential store.</p>
       <label for="nvidia-api-key">NVIDIA API key</label>
       <input id="nvidia-api-key" type="password" autocomplete="off" spellcheck="false" disabled>
       <div class="row">
         <button id="nvidia-save" type="button" disabled>Add API key</button>
+        <button id="nvidia-remove" type="button" class="secondary" disabled hidden>Clear</button>
       </div>
-      <p id="nvidia-saved-heading"><strong>Saved keys</strong></p>
-      <ul id="nvidia-keys" aria-labelledby="nvidia-saved-heading"></ul>
-      <p class="hint">Drag a key onto another key to swap their positions. The first key is used first. Click × to remove a key. When NVIDIA returns 429 or 401/403, that key is moved to the end and the next request starts from the first key. Other 4xx leave the order unchanged.</p>
+      <p class="hint">Saving a new key replaces the saved one; only one NVIDIA key is kept. Click Clear to delete it.</p>
       <p id="nvidia-result" class="status" role="status" aria-live="polite"></p>
     </section>
 
-    <section class="card" aria-labelledby="cli-heading">
-      <h2 id="cli-heading">Configure Claude CLI</h2>
-      <p>Configures the Claude CLI endpoint and placeholder authentication without changing your model choice. With GPT credentials, also sets up dynamic context capacity for new macOS zsh or Windows PowerShell terminals, unless explicitly disabled. Keep the proxy running. Existing routing keys are backed up; official credentials are untouched. Project, shell, and managed configuration overrides may still apply.</p>
-      <p id="cli-status" class="status" role="status" aria-live="polite">Loading configuration status…</p>
-      <button id="cli-configure" type="button" disabled>Configure Claude CLI</button>
+    <section class="card" aria-labelledby="provider-key-heading">
+      <h2 id="provider-key-heading">Additional Provider API Keys</h2>
+      <p class="hint">Save one key per endpoint. An environment key takes precedence. Saving checks the key format only.</p>
+      <form id="provider-key-form" autocomplete="off">
+        <label for="provider-key-provider">Provider</label>
+        <select id="provider-key-provider" disabled></select>
+        <p id="provider-key-status" class="status" role="status">Loading provider key status…</p>
+        <label for="provider-key-input">API key</label>
+        <input id="provider-key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
+        <div id="provider-key-model-field" hidden>
+          <label for="volcengine-ark-model-id">Additional Ark model or endpoint ID (optional)</label>
+          <input id="volcengine-ark-model-id" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="128" placeholder="e.g. ep-…" disabled>
+          <p class="hint">The proxy lists visible Ark text models automatically. Add an ID only for an unlisted model or private inference endpoint.</p>
+        </div>
+        <div class="row">
+          <button id="provider-key-save" type="submit" disabled>Save API key</button>
+          <button id="provider-key-clear" type="button" class="secondary" disabled>Clear saved key</button>
+        </div>
+      </form>
+      <p id="provider-key-result" class="status" role="status"></p>
     </section>
+    </div>
+
+    <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
 
     <section class="card" id="macos-service-card" aria-labelledby="macos-service-heading" hidden>
       <h2 id="macos-service-heading">Register macOS Service</h2>
@@ -136,31 +199,9 @@
       <button id="macos-service-configure" type="button" disabled>Register macOS Service</button>
     </section>
 
-    <section class="card" aria-labelledby="project-memory-heading">
-      <h2 id="project-memory-heading">Gateway-maintained Project Code Memory</h2>
-      <p>When on, the gateway installs a query-only skill and adds a ProjectMemoryUpdate tool to Claude requests that can edit files. After a code change Claude calls it once and the gateway refreshes, adds and deletes records in the background with a cheaper model (Luna, then Haiku). Requires Claude CLI and Python 3.9+. When both are available and you have never changed this setting, the proxy turns it on at startup and upgrades an unchanged known older deployment after backing it up. Other existing skills stay untouched until you turn this on: they are moved to claude-proxy/skill-backups/ in your Claude CLI directory before installing the query-only skill. Without the dependencies it stays off and cannot be selected. Turning it off removes the skill only if unchanged and stays off; backups and project caches are kept. Claude Code shows one “No such tool available” line per update; this is expected. Open a new Claude session after changing it.</p>
-      <label class="toggle" for="project-memory-enabled"><input id="project-memory-enabled" type="checkbox" disabled> Enable gateway-maintained Project Code Memory</label>
-      <p id="project-memory-status" class="status" role="status" aria-live="polite">Loading Project Code Memory status…</p>
-    </section>
-
-    <section class="card" aria-labelledby="coding-discipline-heading">
-      <h2 id="coding-discipline-heading">Install Coding Discipline</h2>
-      <p>Install the bundled coding-discipline skill (MIT, adapted from andrej-karpathy-skills) into your Claude CLI skills directory. Requires Claude CLI; install it manually first. Each click replaces any existing coding-discipline skill with the bundled version.</p>
-      <p>Skill use is model-driven, not a hook. Open a new Claude session after installation.</p>
-      <p id="coding-discipline-status" class="status" role="status" aria-live="polite">Loading installation status…</p>
-      <button id="coding-discipline-install" type="button" disabled>Install Coding Discipline</button>
-    </section>
-
-    <section id="hud-card" class="card" aria-labelledby="hud-heading">
-      <h2 id="hud-heading">Configure Statusline</h2>
-      <p>Installs Claude HUD from its plugin marketplace and uses it as the statusline. Requires Claude CLI; login is not required.</p>
-      <label class="toggle" for="hud-install"><input id="hud-install" type="checkbox" disabled> Enable Statusline</label>
-      <p id="hud-status" class="status" role="status" aria-live="polite">Checking Claude CLI…</p>
-    </section>
-
     <section class="card" aria-labelledby="online-summary-heading">
       <h2 id="online-summary-heading">Online Summary</h2>
-      <p>Tool outputs at or above the threshold below (except Read) are summarized by a cheap model before they reach your main model: key facts plus verbatim key lines with line numbers. The full original stays on this computer for Read. Tool outputs are sent to the selected model's provider.</p>
+      <p>Claude Code, Pi and OpenCode can summarize eligible text tool outputs before they reach the main model. A recognized session ID is required. File reads stay untouched; the original text remains available through the client’s read tool and its file permissions still apply.</p>
       <label class="toggle" for="online-summary-enabled"><input id="online-summary-enabled" type="checkbox" disabled> Enable Online Summary</label>
       <label for="online-summary-model">Summary model</label>
       <select id="online-summary-model" disabled></select>
@@ -180,15 +221,428 @@
       <p id="online-summary-status" class="status" role="status" aria-live="polite">Loading Online Summary settings…</p>
     </section>
 
+    <section class="card" aria-labelledby="consult-peer-heading">
+      <h2 id="consult-peer-heading">Peer Consult</h2>
+      <p>Enable peer consultations for registered clients. Configure MCP registration separately in the Claude Code, Pi, or OpenCode tab. View discussions in Consults.</p>
+      <label class="toggle" for="consult-peer-enabled"><input id="consult-peer-enabled" type="checkbox" disabled> Enable Peer Consult in the gateway <span class="badge">Experimental</span></label>
+      <label class="toggle" for="consult-peer-review"><input id="consult-peer-review" type="checkbox" disabled> Allow read-only repository access</label>
+      <p class="hint">When Claude passes <code>reviewRoot</code> in any consultation (not only reviews), the explicitly selected peer model may read that Git repository's working tree (tracked files including unstaged edits, plus untracked files not ignored by .gitignore; or only staged content when the caller asks for the index) with read, grep, find, ls and diff (uncommitted changes against HEAD, which also sends the old HEAD lines of changed files), never symlinks, dotfiles or common credential file names, and that content is sent to the model's provider. The filename filter is not secret detection: secrets committed in ordinary tracked files are sent as-is. No file writes or shell commands. Requires a working Git on this machine (on macOS, for example from the Xcode Command Line Tools) and works only on Git working trees: The caller must pass the repository root, and other folders cannot be read.</p>
+      <p id="consult-peer-review-status" class="status" role="status" aria-live="polite"></p>
+      <p class="hint">Turning this on increases token usage: every consultation sends the whole discussion so far to the peer model, and the peer's reply is added to the calling model's context.</p>
+      <p id="consult-peer-status" class="status" role="status" aria-live="polite">Loading Peer Consult status…</p>
+      <label for="consult-peer-model">Peer model</label>
+      <select id="consult-peer-model" disabled></select>
+      <p class="hint">Questions and any supplied excerpts go to the selected peer provider. Model changes apply on the next consultation.</p>
+      <p id="consult-peer-model-status" class="status" role="status" aria-live="polite">Loading peer model settings…</p>
+      <label for="consult-peer-second-model">Second peer (meeting)</label>
+      <select id="consult-peer-second-model" disabled></select>
+      <p class="hint">Optional. When set, every consultation goes to both peers in parallel and the caller gets both replies; in the next round each peer also sees the other's previous reply, so the three of them can discuss. Pick a model from a different provider for more independent opinions. This roughly doubles peer token usage, and the second peer also receives the session's earlier discussion (including earlier review replies). Turning it on or off rebuilds each peer's prompt cache once. Off keeps today's single-peer behavior.</p>
+      <p id="consult-peer-second-model-status" class="status" role="status" aria-live="polite"></p>
+      <label for="consult-peer-prompt">Peer A system prompt</label>
+      <textarea id="consult-peer-prompt" rows="12" spellcheck="false" disabled></textarea>
+      <p class="hint">Changes apply on the next round and rebuild only that peer's prompt cache. Reset restores the built-in reviewer prompt for that peer.</p>
+      <div class="row">
+        <button id="consult-peer-prompt-save" type="button" disabled>Save Peer A prompt</button>
+        <button id="consult-peer-prompt-reset" class="secondary" type="button" disabled>Reset Peer A to default</button>
+      </div>
+      <p id="consult-peer-prompt-status" class="status" role="status" aria-live="polite"></p>
+      <label for="consult-peer-second-prompt">Peer B system prompt</label>
+      <textarea id="consult-peer-second-prompt" rows="12" spellcheck="false" disabled></textarea>
+      <p class="hint">Used only in meeting mode. You can edit it even when the second peer is off.</p>
+      <div class="row">
+        <button id="consult-peer-second-prompt-save" type="button" disabled>Save Peer B prompt</button>
+        <button id="consult-peer-second-prompt-reset" class="secondary" type="button" disabled>Reset Peer B to default</button>
+      </div>
+      <p id="consult-peer-second-prompt-status" class="status" role="status" aria-live="polite"></p>
+      <label for="consult-peer-retention">Delete discussions after</label>
+      <select id="consult-peer-retention" disabled></select>
+      <p id="consult-peer-retention-status" class="status" role="status" aria-live="polite"></p>
+    </section>
+    </div>
+
+    <div id="panel-claude-code" role="tabpanel" aria-labelledby="tab-claude-code" hidden>
+
+    <section class="card" aria-labelledby="cli-heading">
+      <h2 id="cli-heading">Configure Claude CLI</h2>
+      <p>Configures the Claude CLI endpoint and placeholder authentication without changing your model choice. With GPT credentials, also sets up dynamic context capacity for new macOS zsh or Windows PowerShell terminals, unless explicitly disabled. Keep the proxy running. Existing routing keys are backed up; official credentials are untouched. Project, shell, and managed configuration overrides may still apply.</p>
+      <p id="cli-status" class="status" role="status" aria-live="polite">Loading configuration status…</p>
+      <button id="cli-configure" type="button" disabled>Configure Claude CLI</button>
+    </section>
+
+    <section id="hud-card" class="card" aria-labelledby="hud-heading">
+      <h2 id="hud-heading">Configure Statusline</h2>
+      <p>Installs Claude HUD from its plugin marketplace and uses it as the statusline. Requires Claude CLI; login is not required.</p>
+      <label class="toggle" for="hud-install"><input id="hud-install" type="checkbox" disabled> Enable Statusline</label>
+      <p id="hud-status" class="status" role="status" aria-live="polite">Checking Claude CLI…</p>
+    </section>
+
+    <section class="card" aria-labelledby="project-memory-heading">
+      <h2 id="project-memory-heading">Gateway-maintained Project Code Memory</h2>
+      <p>When on, the gateway installs a query-only skill and adds a ProjectMemoryUpdate tool to Claude requests that can edit files. After a code change Claude calls it once and the gateway refreshes, adds and deletes records in the background with a cheaper model (Luna, then Haiku). Requires Claude CLI and Python 3.9+. When both are available and you have never changed this setting, the proxy turns it on at startup and upgrades an unchanged known older deployment after backing it up. Other existing skills stay untouched until you turn this on: they are moved to claude-proxy/skill-backups/ in your Claude CLI directory before installing the query-only skill. Without the dependencies it stays off and cannot be selected. Turning it off removes the skill only if unchanged and stays off; backups and project caches are kept. Claude Code shows one “No such tool available” line per update; this is expected. Open a new Claude session after changing it.</p>
+      <label class="toggle" for="project-memory-enabled"><input id="project-memory-enabled" type="checkbox" disabled> Enable gateway-maintained Project Code Memory</label>
+      <p id="project-memory-status" class="status" role="status" aria-live="polite">Loading Project Code Memory status…</p>
+    </section>
+
+    <section class="card" aria-labelledby="coding-discipline-heading">
+      <h2 id="coding-discipline-heading">Install Coding Discipline</h2>
+      <p>Install the bundled coding-discipline skill (MIT, adapted from andrej-karpathy-skills) into your Claude CLI skills directory. Requires Claude CLI; install it manually first. Each click replaces any existing coding-discipline skill with the bundled version.</p>
+      <p>Skill use is model-driven, not a hook. Open a new Claude session after installation.</p>
+      <p id="coding-discipline-status" class="status" role="status" aria-live="polite">Loading installation status…</p>
+      <button id="coding-discipline-install" type="button" disabled>Install Coding Discipline</button>
+    </section>
+
+      <section class="card" aria-labelledby="claude-peer-heading">
+        <h2 id="claude-peer-heading">Peer Consult MCP</h2>
+        <label class="toggle" for="claude-peer-enabled"><input id="claude-peer-enabled" type="checkbox" disabled> Register Peer Consult in Claude Code</label>
+        <p id="claude-peer-status" class="status" role="status" aria-live="polite">Loading registration status…</p>
+        <p class="hint">Changes only Claude’s MCP registration. The shared Peer Consult switch is in <a href="#settings">Settings</a>. Open a new Claude session after changing registration.</p>
+      </section>
+    </div>
+
+    <div id="panel-cache" role="tabpanel" aria-labelledby="tab-cache" hidden>
+    <section class="card" aria-labelledby="savings-heading">
+      <h2 id="savings-heading">Last 7 days</h2>
+      <p class="hint">Saved on disk per local day (numbers only). Token figures are estimates: bytes ÷ 4. "Avoided" is what Online Summary kept out of requests; most of it would have been cheap cache reads, so the money saved is far smaller than the token count. "Superseded Read" is measured only: older Read outputs fully covered by a later Read of the same lines. Nothing is removed.</p>
+      <p id="savings-summary" class="status" role="status" aria-live="polite"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th class="num">Requests</th><th class="num">Input tokens</th><th class="num">Hit rate</th><th class="num">New summaries</th><th class="num">Avoided ≈tokens</th><th class="num">Superseded Read ≈tokens</th></tr></thead>
+          <tbody id="savings-days"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="cache-heading">
+      <h2 id="cache-heading">Prompt Cache</h2>
+      <p class="hint">Cache hit rate per model since the proxy started (kept in memory only; cleared on restart). Hit rate = cache-read input tokens ÷ total input tokens.</p>
+      <button id="cache-refresh" class="secondary" type="button">Refresh</button>
+      <p id="cache-status" class="status" role="status" aria-live="polite"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Model</th><th>Provider</th><th class="num">Requests</th><th class="num">Input tokens</th><th class="num">Cache read</th><th class="num">Cache write</th><th class="num">Hit rate</th></tr></thead>
+          <tbody id="cache-models"></tbody>
+        </table>
+      </div>
+      <h3>Recent requests</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Time</th><th>Model</th><th>Prefix ID</th><th class="num">Input tokens</th><th class="num">Cache read</th><th class="num">Hit rate</th></tr></thead>
+          <tbody id="cache-recent"></tbody>
+        </table>
+      </div>
+    </section>
+    </div>
+
+    <div id="panel-sessions" role="tabpanel" aria-labelledby="tab-sessions" hidden>
+    <section class="card" aria-labelledby="snapshots-heading">
+      <h2 id="snapshots-heading">Request Snapshots</h2>
+      <p class="hint">When on, the proxy saves the latest full /v1/messages request that Claude Code sends for each session to a private local folder, overwriting it on every request and keeping the 50 most recent sessions. Snapshots contain your whole conversation, code and tool output. Turning this off stops saving; existing snapshots stay on disk.</p>
+      <label class="toggle" for="snapshots-enabled"><input id="snapshots-enabled" type="checkbox" disabled> Save request snapshots</label>
+      <p id="snapshots-status" class="status" role="status" aria-live="polite">Loading request snapshots…</p>
+      <button id="snapshots-refresh" class="secondary" type="button">Refresh list</button>
+      <button id="snapshots-clear" class="secondary" type="button">Clear all</button>
+    </section>
+    <div class="sessions">
+      <nav class="card session-list" aria-label="Sessions"><ul id="session-list"></ul></nav>
+      <section class="card session-view" aria-label="Selected session request">
+        <p id="session-meta" class="hint">Select a session to load its latest request.</p>
+        <pre id="session-json"></pre>
+      </section>
+    </div>
+    </div>
+
     <p id="storage-path" class="summary" aria-live="polite">Credential directory: loading…</p>
+    <div id="panel-consults" role="tabpanel" aria-labelledby="tab-consults" hidden>
+    <section class="card" aria-labelledby="consults-heading">
+      <h2 id="consults-heading">Peer Consultations</h2>
+      <p class="hint">Discussions between Claude and the peer model, one file per Claude session (the 50 most recent sessions are kept). A round in progress is shown live, with the peer's thinking for display only. Turn Peer Consult on in the Settings tab.</p>
+      <p id="consults-status" class="status" role="status" aria-live="polite">Loading consultations…</p>
+      <div class="row">
+        <button id="consults-refresh" class="secondary" type="button">Refresh list</button>
+        <button id="consults-clear" class="secondary" type="button">Clear all</button>
+      </div>
+    </section>
+    <div class="sessions">
+      <nav class="card session-list" aria-label="Consultation sessions"><ul id="consult-list"></ul></nav>
+      <section class="card session-view" aria-label="Selected consultation">
+        <p id="consult-meta" class="hint">Select a session to load its discussion.</p>
+        <div id="consult-turns"><div id="consult-history"></div><div id="consult-live"></div></div>
+      </section>
+    </div>
+    </div>
+
+    <div id="panel-opencode" role="tabpanel" aria-labelledby="tab-opencode" hidden>
+      <section class="card" aria-labelledby="opencode-heading">
+        <h2 id="opencode-heading">OpenCode</h2>
+        <p class="hint">Add the <code>claude-proxy</code> provider to your global OpenCode config. It uses the local proxy and does not change your default model or copy API keys. Configure again to refresh its model list.</p>
+        <p class="hint">Restart OpenCode and use <code>/models</code> to choose a Claude Proxy model. Remove Config removes only the unmodified provider added here.</p>
+        <p id="opencode-status" class="status" role="status" aria-live="polite">Loading OpenCode configuration…</p>
+        <div class="row">
+          <button id="opencode-configure" type="button" disabled>Configure OpenCode</button>
+          <button id="opencode-remove" class="secondary" type="button" disabled>Remove Config</button>
+          <button id="opencode-refresh-models" class="secondary" type="button">Refresh Model Lists</button>
+        </div>
+        <p id="opencode-refresh-status" class="status" role="status" aria-live="polite"></p>
+      </section>
+      <section class="card" aria-labelledby="opencode-peer-heading">
+        <h2 id="opencode-peer-heading">Peer Consult MCP</h2>
+        <label><input id="opencode-peer-enabled" type="checkbox" disabled> Register Peer Consult in OpenCode</label>
+        <p id="opencode-peer-status" class="status" role="status" aria-live="polite">Loading Peer Consult configuration…</p>
+        <p class="hint">Restart OpenCode after changing registration. The gateway’s Peer Consult switch in Settings must also be on to make a call. This does not enable repository access or change your Claude configuration. Questions and any excerpts you send go to the configured peer provider.</p>
+      </section>
+      <section class="card" aria-labelledby="opencode-web-access-heading">
+        <h2 id="opencode-web-access-heading">Web Access MCP</h2>
+        <label><input id="opencode-web-access-enabled" type="checkbox" disabled> Register Web Access in OpenCode</label>
+        <p id="opencode-web-access-status" class="status" role="status" aria-live="polite">Loading Web Access configuration…</p>
+        <p class="hint">Uses the existing pi-web-access search settings. Search queries go to the configured search provider, and fetches contact the requested sites. Disabling this leaves your search settings and built-in WebSearch in place. Restart OpenCode after changing registration.</p>
+      </section>
+    </div>
+
+    <div id="panel-pi" role="tabpanel" aria-labelledby="tab-pi" hidden>
+      <section class="card" aria-labelledby="pi-heading">
+        <h2 id="pi-heading">Pi Coding Agent</h2>
+        <p class="hint">Configure a separate provider in Pi’s models.json. This refreshes the model list without changing your default model or copying API keys.</p>
+        <p id="pi-directory" class="hint"></p>
+        <p id="pi-models-status" class="status" role="status" aria-live="polite">Loading Pi configuration…</p>
+        <div class="row">
+          <button id="pi-configure" type="button" disabled>Configure Pi</button>
+          <button id="pi-remove" class="secondary" type="button" disabled>Remove Config</button>
+          <button id="pi-refresh-models" class="secondary" type="button">Refresh Model Lists</button>
+        </div>
+        <p id="pi-refresh-status" class="status" role="status" aria-live="polite"></p>
+      </section>
+      <section class="card" aria-labelledby="pi-peer-heading">
+        <h2 id="pi-peer-heading">Peer Consult MCP</h2>
+        <label><input id="pi-peer-enabled" type="checkbox" disabled> Register Peer Consult in Pi</label>
+        <p id="pi-peer-status" class="status" role="status" aria-live="polite"></p>
+        <p class="hint">The gateway’s Peer Consult switch in Settings must also be on. This does not enable repository access. Questions and any included excerpts go to the peer provider.</p>
+      </section>
+      <section class="card" aria-labelledby="pi-web-heading">
+        <h2 id="pi-web-heading">Web Access MCP</h2>
+        <label><input id="pi-web-enabled" type="checkbox" disabled> Register Web Access in Pi</label>
+        <p id="pi-web-status" class="status" role="status" aria-live="polite"></p>
+        <p class="hint">Search queries go to the configured search provider; fetches contact the requested sites. Disabling keeps the bundle and settings. Run /reload or restart Pi after changing MCP registration.</p>
+      </section>
+    </div>
+
     <p class="footnote">Local access only. Do not share device codes or API keys.</p>
   </main>
   <script nonce="__AUTH_NONCE__">
     "use strict";
 
+    const tabs = ["login", "settings", "claude-code", "cache", "sessions", "consults", "opencode", "pi"].map((name) => ({ name, tab: document.getElementById("tab-" + name), panel: document.getElementById("panel-" + name) }));
+    function selectTab(selected, focus) {
+      for (const { name, tab, panel } of tabs) {
+        const on = name === selected;
+        tab.setAttribute("aria-selected", String(on));
+        tab.tabIndex = on ? 0 : -1;
+        panel.hidden = !on;
+      }
+      if (focus) document.getElementById("tab-" + selected).focus();
+      window.history.replaceState(null, "", "#" + selected);
+      if (selected === "cache") refreshCacheStats();
+      if (selected === "sessions") refreshSnapshots();
+      if (selected === "consults") refreshConsults();
+      if (selected === "pi") refreshPi();
+      if (selected === "opencode") { refreshOpenCode(); refreshOpenCodePeer(); refreshOpenCodeWebAccess(); }
+      scheduleConsultRefresh();
+    }
+    for (const [i, { name, tab }] of tabs.entries()) {
+      tab.addEventListener("click", () => selectTab(name));
+      tab.addEventListener("keydown", (event) => {
+        const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+        if (step) { event.preventDefault(); selectTab(tabs[(i + step + tabs.length) % tabs.length].name, true); }
+      });
+    }
+
     let nonce = document.querySelector('meta[name="auth-nonce"]').content;
     const apiHeaders = { "X-Auth-Nonce": nonce, "Accept": "application/json" };
     const providers = ["chatgpt", "copilot"];
+
+    const piConfigure = document.getElementById("pi-configure");
+    const piRemove = document.getElementById("pi-remove");
+    const piToggles = Object.fromEntries(["peer", "web"].map((kind) => [kind, document.getElementById(`pi-${kind}-enabled`)]));
+    let piSettings = {};
+    let piBusy = false;
+    let piVersion = 0;
+    function renderPi(kind, error) {
+      const managed = (state) => state === "installed" || state === "outdated";
+      const ready = (state) => state === "absent" || managed(state);
+      const messages = {
+        absent: "Not configured in Pi.",
+        installed: "Configured in Pi.",
+        outdated: "The saved registration needs a refresh. Configure Pi again or turn the MCP switch off and back on.",
+        conflict: "This entry already exists or was edited manually. It was left unchanged.",
+        unavailable: "Unable to read the Pi configuration. Check the file and its permissions."
+      };
+      document.getElementById("pi-directory").textContent = typeof piSettings.directory === "string" ? `Pi config directory: ${piSettings.directory}` : "";
+      piConfigure.disabled = piBusy || !ready(piSettings.models);
+      piRemove.disabled = piBusy || !managed(piSettings.models);
+      for (const key of ["models", "peer", "web"]) {
+        const state = piSettings[key];
+        if (piToggles[key]) {
+          piToggles[key].disabled = piBusy || !ready(state);
+          piToggles[key].checked = managed(state);
+        }
+        const hint = key === "peer" && state === "installed" && !piSettings.gatewayEnabled ? " Turn on Peer Consult in Settings before making a call." : "";
+        setMessage(document.getElementById(`pi-${key}-status`), (key === kind && error) || (messages[state] || messages.unavailable) + hint, key === kind && error ? "error" : "");
+      }
+    }
+    async function refreshPi() {
+      if (piBusy) return;
+      const version = ++piVersion;
+      const status = await apiRequest("/api/auth/pi").catch(() => ({}));
+      if (version !== piVersion) return;
+      piSettings = status;
+      renderPi();
+    }
+    async function changePi(kind, enabled) {
+      if (piBusy) return;
+      piBusy = true;
+      piVersion++;
+      renderPi();
+      let error;
+      try {
+        piSettings = await apiRequest("/api/auth/pi/configure", { method: "POST", body: JSON.stringify({ kind, enabled }), timeoutMs: 20000 });
+      } catch (failure) {
+        error = failure.name === "AbortError" ? "Unable to confirm the change. Check the current configuration before retrying." : failure.message;
+        piSettings = await apiRequest("/api/auth/pi").catch(() => ({}));
+      } finally {
+        piBusy = false;
+        renderPi(kind, error);
+      }
+    }
+    piConfigure.addEventListener("click", () => { if (!piConfigure.disabled) return changePi("models", true); });
+    piRemove.addEventListener("click", () => { if (!piRemove.disabled) return changePi("models", false); });
+    for (const [kind, toggle] of Object.entries(piToggles)) {
+      toggle.addEventListener("change", () => { if (!toggle.disabled) return changePi(kind, toggle.checked); });
+    }
+
+    const modelRefreshButtons = ["pi", "opencode"].map((id) => document.getElementById(`${id}-refresh-models`));
+    const modelRefreshMessages = ["pi", "opencode"].map((id) => document.getElementById(`${id}-refresh-status`));
+    let clientModelsRefreshing = false;
+    const showModelRefresh = (message, kind) => modelRefreshMessages.forEach((el) => setMessage(el, message, kind));
+    async function refreshClientModels() {
+      if (clientModelsRefreshing) return;
+      clientModelsRefreshing = true;
+      for (const button of modelRefreshButtons) button.disabled = true;
+      showModelRefresh("Refreshing managed Pi and OpenCode model lists…", "pending");
+      try {
+        const result = await apiRequest("/api/auth/client-models/refresh", { method: "POST", body: "{}", timeoutMs: 45000 });
+        const labels = { updated: "updated", unchanged: "already up to date", skipped: "skipped", failed: "could not refresh; existing settings kept" };
+        const changed = result.pi === "updated" || result.openCode === "updated";
+        const detail = result.arkCatalogError ? ` ${result.arkCatalogError}` : changed ? " Reload or reopen your client to see changes." : "";
+        showModelRefresh(`Pi: ${labels[result.pi] || labels.failed}. OpenCode: ${labels[result.openCode] || labels.failed}.${detail}`,
+          result.pi === "failed" || result.openCode === "failed" ? "error" : "");
+      } catch (error) {
+        showModelRefresh(error.name === "AbortError" ? "Unable to confirm the model refresh." : error.message, "error");
+      } finally {
+        clientModelsRefreshing = false;
+        for (const button of modelRefreshButtons) button.disabled = false;
+      }
+    }
+    for (const button of modelRefreshButtons) button.addEventListener("click", refreshClientModels);
+
+    const openCodeConfigure = document.getElementById("opencode-configure");
+    const openCodeRemove = document.getElementById("opencode-remove");
+    const openCodeStatus = document.getElementById("opencode-status");
+    let openCodeSettings = { state: "unavailable" };
+    let openCodeBusy = false;
+    let openCodeStatusVersion = 0;
+    function renderOpenCode(message, kind) {
+      const { state, blockedBy } = openCodeSettings;
+      const installed = state === "installed";
+      const policyHint = blockedBy === "enabled_providers"
+        ? "OpenCode blocks this provider. Add claude-proxy to enabled_providers in your global OpenCode config, then reopen this tab."
+        : blockedBy === "disabled_providers"
+          ? "OpenCode blocks this provider. Remove claude-proxy from disabled_providers in your global OpenCode config, then reopen this tab."
+          : "";
+      openCodeConfigure.disabled = openCodeBusy || Boolean(policyHint) || (!installed && state !== "absent");
+      openCodeRemove.disabled = openCodeBusy || !installed;
+      const defaults = {
+        absent: "The proxy is not configured in OpenCode.",
+        installed: "Configured. Restart OpenCode and select a model with /models.",
+        conflict: "A provider with this ID already exists or was edited. No changes will be made.",
+        unavailable: "Unable to load OpenCode configuration. Check its global config and permissions."
+      };
+      const fallback = Object.hasOwn(defaults, state) ? defaults[state] : defaults.unavailable;
+      if (message && kind === "success" && policyHint) message += ` ${policyHint}`;
+      setMessage(openCodeStatus, message || (state === "conflict" ? fallback : policyHint || fallback),
+        kind || (installed && !policyHint ? "success" : ""));
+    }
+    async function readOpenCodeStatus() {
+      try { return await apiRequest("/api/auth/opencode"); }
+      catch (_) { return { state: "unavailable" }; }
+    }
+    async function refreshOpenCode() {
+      if (openCodeBusy) return;
+      const version = ++openCodeStatusVersion;
+      const status = await readOpenCodeStatus();
+      if (version !== openCodeStatusVersion) return;
+      openCodeSettings = status;
+      renderOpenCode();
+    }
+    async function changeOpenCode(remove) {
+      if (openCodeBusy || (remove ? openCodeRemove : openCodeConfigure).disabled) return;
+      openCodeBusy = true;
+      openCodeStatusVersion++;
+      renderOpenCode(remove ? "Removing OpenCode configuration…" : "Loading models and configuring OpenCode…", "pending");
+      try {
+        openCodeSettings = await apiRequest(`/api/auth/opencode/${remove ? "remove" : "configure"}`, { method: "POST", body: "{}", timeoutMs: 20000 });
+        openCodeBusy = false;
+        renderOpenCode(remove ? "Configuration removed. Restart OpenCode to apply the change." : undefined, "success");
+      } catch (error) {
+        openCodeSettings = await readOpenCodeStatus();
+        openCodeBusy = false;
+        renderOpenCode(error.name === "AbortError" ? "Unable to confirm the change. Check the current configuration before retrying." : error.message, "error");
+      }
+    }
+    openCodeConfigure.addEventListener("click", () => changeOpenCode(false));
+    openCodeRemove.addEventListener("click", () => changeOpenCode(true));
+
+    function bindOpenCodeMcp(id, route, label, server, needsGateway = false) {
+      const toggle = document.getElementById(`opencode-${id}-enabled`);
+      const element = document.getElementById(`opencode-${id}-status`);
+      const endpoint = `/api/auth/opencode/${route}`;
+      let busy = false;
+      let version = 0;
+      const read = () => apiRequest(endpoint).catch(() => ({ state: "unavailable" }));
+      function render({ state, gatewayEnabled }, error) {
+        toggle.checked = state === "installed" || state === "outdated";
+        toggle.disabled = busy || !["absent", "installed", "outdated"].includes(state);
+        const messages = {
+          absent: `${label} is not registered in OpenCode.`,
+          installed: "Registered in OpenCode.",
+          outdated: "Registration or the bundled server is outdated. Turn this off and back on to refresh it.",
+          conflict: `A ${server} entry already exists or was edited. Manage it in OpenCode’s config; it was left unchanged.`,
+          unavailable: "Unable to read OpenCode’s MCP configuration."
+        };
+        const hint = needsGateway && state === "installed" && !gatewayEnabled ? " Turn on Peer Consult in Settings before making a call." : "";
+        setMessage(element, error || (messages[state] || messages.unavailable) + hint, error ? "error" : "");
+      }
+      toggle.addEventListener("change", async () => {
+        if (busy || toggle.disabled) return;
+        busy = true;
+        version++;
+        toggle.disabled = true;
+        try {
+          const result = await apiRequest(`${endpoint}/configure`, { method: "POST", body: JSON.stringify({ enabled: toggle.checked }) });
+          busy = false;
+          render(result);
+        } catch (error) {
+          const status = await read();
+          busy = false;
+          render(status, error.message);
+        }
+      });
+      return async () => {
+        if (busy) return;
+        const current = ++version;
+        const status = await read();
+        if (current === version) render(status);
+      };
+    }
+    const refreshOpenCodePeer = bindOpenCodeMcp("peer", "peer-consult", "Peer Consult", "claude-proxy-consult-peer", true);
+    const refreshOpenCodeWebAccess = bindOpenCodeMcp("web-access", "web-access", "Web Access", "claude-proxy-web-access");
 
     function setMessage(element, message, kind) {
       element.textContent = message;
@@ -216,7 +670,7 @@
         });
         if (response.status === 202 && path === "/api/auth/macos/service/configure") return { ...(await response.json()), _httpStatus: 202 };
         if (!response.ok) {
-          if (path.endsWith("/configure") || path.endsWith("/coding-discipline/install")) {
+          if (path.endsWith("/configure") || path.endsWith("/coding-discipline/install") || path === "/api/auth/opencode/remove" || path === "/api/auth/client-models/refresh") {
             const failure = await response.json();
             const fields = Array.isArray(failure.fields) ? ` ${failure.fields.join(", ")}` : "";
             throw Object.assign(new Error(`${failure.error || "Unable to configure. Please try again."}${fields}`), { httpStatus: response.status });
@@ -241,12 +695,17 @@
       renderProjectMemory(status.projectMemory || {});
       renderCodingDiscipline(status.codingDiscipline || {});
       renderOnlineSummary(status.onlineSummary || {});
+      renderConsultPeer(status.consultPeer || {});
       renderMacosService(status.macosService || {});
       const service = status.macosService;
       if (service?.state === "pending" && service.operation?.id && !macosServiceBusy) followMacosOperation(service);
       const copilot = status.copilot || {};
       setMessage(document.getElementById("copilot-status"), copilot.configured ? "GitHub Copilot is configured." : "GitHub Copilot is not configured yet.", copilot.configured ? "success" : "");
+      renderLogout("chatgpt", chatgpt.configured === true);
+      renderLogout("copilot", copilot.configured === true);
       renderNvidiaStatus(status.nvidia);
+      keyProviderStatuses = status;
+      renderKeyProviderStatus();
       document.getElementById("storage-path").textContent = `Credential directory: ${String(status.storagePath || "managed by the local service")}`;
     }
 
@@ -255,77 +714,32 @@
     function renderNvidiaStatus(status) {
       nvidiaStatus = status;
       const input = document.getElementById("nvidia-api-key");
-      const supportsKeyList = Array.isArray(status?.keys);
-      input.disabled = !supportsKeyList || status.environmentOverride || nvidiaBusy;
+      const remove = document.getElementById("nvidia-remove");
+      const supported = typeof status?.suffix === "string";
+      input.disabled = !supported || status.environmentOverride || nvidiaBusy;
       document.getElementById("nvidia-save").disabled = input.disabled;
-      const rows = (supportsKeyList ? status.keys : []).map((key, index) => {
-        const row = document.createElement("li");
-        row.className = "row";
-        row.draggable = !input.disabled;
-        row.dataset.keyId = key.id;
-        const label = document.createElement("span");
-        label.className = "key-label";
-        label.textContent = `Key ${index + 1} · ••••${key.suffix}`;
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.className = "key-remove";
-        remove.textContent = "×";
-        remove.setAttribute("aria-label", `Remove NVIDIA key ${index + 1}`);
-        remove.disabled = input.disabled;
-        remove.addEventListener("click", () => saveNvidiaKey(key.id));
-        row.addEventListener("dragstart", (event) => {
-          if (input.disabled) { event.preventDefault(); return; }
-          event.dataTransfer.setData("text/plain", key.id);
-          event.dataTransfer.effectAllowed = "move";
-          row.classList.add("dragging");
-        });
-        row.addEventListener("dragover", (event) => {
-          if (input.disabled) return;
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "move";
-          row.classList.add("drag-over");
-        });
-        row.addEventListener("dragleave", () => row.classList.remove("drag-over"));
-        row.addEventListener("drop", (event) => {
-          event.preventDefault();
-          row.classList.remove("drag-over");
-          const id = event.dataTransfer.getData("text/plain");
-          if (!id || id === key.id || input.disabled) return;
-          const order = [...document.getElementById("nvidia-keys").children].map((item) => item.dataset.keyId);
-          const from = order.indexOf(id);
-          const target = order.indexOf(key.id);
-          if (from < 0 || target < 0) return;
-          [order[from], order[target]] = [order[target], order[from]];
-          return saveNvidiaKeyOrder(order);
-        });
-        row.addEventListener("dragend", () => {
-          row.classList.remove("dragging");
-          row.classList.remove("drag-over");
-        });
-        row.replaceChildren(label, remove);
-        return row;
-      });
-      document.getElementById("nvidia-keys").replaceChildren(...rows);
+      remove.hidden = !supported || !status.configured || status.environmentOverride || nvidiaBusy;
+      remove.disabled = remove.hidden;
       setMessage(document.getElementById("nvidia-status"), !status ? "NVIDIA Build status is unavailable."
-        : !supportsKeyList ? "Restart the local proxy to manage saved NVIDIA keys."
+        : !supported ? "Restart the local proxy to manage the saved NVIDIA key."
           : status.environmentOverride ? "NVIDIA_API_KEY is set in the proxy environment and takes precedence."
-          : status.configured ? "NVIDIA Build is configured." : "No NVIDIA Build key is saved.", status?.configured ? "success" : "");
+          : status.configured ? `NVIDIA Build is configured (saved key ••••${status.suffix}).` : "No NVIDIA Build key is saved.", status?.configured ? "success" : "");
     }
 
-    async function saveNvidiaKey(removeId) {
+    async function saveNvidiaKey(remove) {
       const input = document.getElementById("nvidia-api-key");
-      if (input.disabled || (removeId && !nvidiaStatus.keys?.some((key) => key.id === removeId))) return;
+      if (input.disabled || (remove && !nvidiaStatus?.configured)) return;
       const result = document.getElementById("nvidia-result");
-      const apiKey = removeId ? "" : input.value.trim();
-      if (!removeId && !apiKey) { setMessage(result, "Enter an NVIDIA Build API key.", "error"); return; }
+      const apiKey = remove ? "" : input.value.trim();
+      if (!remove && !apiKey) { setMessage(result, "Enter an NVIDIA Build API key.", "error"); return; }
       nvidiaBusy = true;
-      if (!removeId) input.value = "";
+      if (!remove) input.value = "";
       renderNvidiaStatus(nvidiaStatus);
-      setMessage(result, removeId ? "Removing the saved key…" : "Checking the key with NVIDIA Build…");
+      setMessage(result, remove ? "Removing the saved key…" : "Checking the key with NVIDIA Build…");
       try {
-        const body = removeId ? { removeId } : { apiKey };
+        const body = remove ? { remove: true } : { apiKey };
         const response = await apiRequest("/api/auth/nvidia/configure", { method: "POST", body: JSON.stringify(body), timeoutMs: 15000 });
-        setMessage(result, removeId ? (response.changed ? "Saved key removed." : "That key is already removed.")
+        setMessage(result, remove ? (response.changed ? "Saved key removed." : "No saved key to remove.")
           : response.changed ? "Key saved. Start a new Claude Code session if /model still shows the old list." : "This key is already saved.", "success");
       } catch (error) {
         setMessage(result, error.httpStatus ? error.message : "Unable to update the NVIDIA key. Please try again.", "error");
@@ -335,22 +749,87 @@
       }
     }
 
-    async function saveNvidiaKeyOrder(order) {
-      if (nvidiaBusy || !nvidiaStatus?.keys?.length) return;
-      const result = document.getElementById("nvidia-result");
-      nvidiaBusy = true;
-      renderNvidiaStatus(nvidiaStatus);
-      setMessage(result, "Saving key order…");
+    const arkProvider = "volcengine-ark";
+    const keyProviderNames = { "zai": { name: "Z.ai", label: "Z.ai (global)", env: "ZAI_API_KEY" }, "zai-coding-cn": { name: "Z.ai Coding CN", env: "ZAI_CODING_CN_API_KEY" },
+      "deepseek": { name: "DeepSeek", env: "DEEPSEEK_API_KEY" }, "kimi-coding": { name: "Kimi For Coding", env: "KIMI_API_KEY" },
+      "moonshotai": { name: "Moonshot AI", label: "Moonshot AI (global)", env: "MOONSHOT_API_KEY" }, "moonshotai-cn": { name: "Moonshot AI CN", env: "MOONSHOT_CN_API_KEY" },
+      "minimax": { name: "MiniMax", label: "MiniMax (global)", env: "MINIMAX_API_KEY" }, "minimax-cn": { name: "MiniMax CN", env: "MINIMAX_CN_API_KEY" },
+      "openrouter": { name: "OpenRouter", env: "OPENROUTER_API_KEY" },
+      [arkProvider]: { name: "Volcengine Ark (China)", env: "ARK_API_KEY" } };
+    const keyProviderSelect = document.getElementById("provider-key-provider");
+    const keyProviderInput = document.getElementById("provider-key-input");
+    const keyProviderModel = document.getElementById("volcengine-ark-model-id");
+    const keyProviderSave = document.getElementById("provider-key-save");
+    const keyProviderClear = document.getElementById("provider-key-clear");
+    const keyProviderResult = document.getElementById("provider-key-result");
+    let keyProviderStatuses;
+    let keyProviderBusy = false;
+
+    keyProviderSelect.replaceChildren(...Object.entries(keyProviderNames).map(([provider, { name, label }]) => {
+      const option = document.createElement("option");
+      option.value = provider;
+      option.textContent = label || name;
+      return option;
+    }));
+    keyProviderSelect.value = "zai";
+
+    function renderKeyProviderStatus(selectionChanged = false) {
+      const provider = keyProviderSelect.value;
+      const status = keyProviderStatuses?.[provider];
+      const { name, env } = keyProviderNames[provider];
+      const ark = provider === arkProvider;
+      const supported = ark ? typeof status?.modelId === "string" : typeof status?.suffix === "string";
+      const editable = supported && !keyProviderBusy;
+      document.getElementById("provider-key-model-field").hidden = !ark;
+      if (selectionChanged || keyProviderModel.value === (keyProviderModel.defaultValue || "")) {
+        keyProviderModel.value = keyProviderModel.defaultValue = ark ? status?.modelId || "" : "";
+      }
+      if (selectionChanged || (keyProviderStatuses && !supported) || status?.environmentOverride) keyProviderInput.value = "";
+      keyProviderSelect.disabled = keyProviderBusy || !keyProviderStatuses;
+      keyProviderInput.disabled = !editable || status.environmentOverride;
+      keyProviderModel.disabled = !ark || !editable;
+      keyProviderSave.disabled = ark ? !editable : keyProviderInput.disabled;
+      keyProviderClear.disabled = !editable || (ark ? !status.saved : keyProviderInput.disabled || !status.configured);
+      keyProviderSave.textContent = ark ? "Save Ark settings" : "Save API key";
+      keyProviderClear.textContent = ark ? "Clear saved Ark settings" : "Clear saved key";
+      setMessage(document.getElementById("provider-key-status"), !status ? `${name} status is unavailable.`
+        : !supported ? `Restart the local proxy to manage the saved ${name} key.`
+        : status.environmentOverride ? `${env} is set in the proxy environment and takes precedence.`
+        : !status.configured ? `No ${name} key is saved.`
+        : ark ? "A saved Ark key is configured." : `${name} is configured (saved key ••••${status.suffix}).`, status?.configured ? "success" : "");
+    }
+
+    async function saveProviderKey(remove) {
+      if (remove ? keyProviderClear.disabled : keyProviderSave.disabled) return;
+      const provider = keyProviderSelect.value;
+      const ark = provider === arkProvider;
+      const name = keyProviderNames[provider].name;
+      const apiKey = remove || keyProviderInput.disabled ? "" : keyProviderInput.value.trim();
+      const modelId = keyProviderModel.value.trim();
+      if (!remove && !apiKey && !(ark && keyProviderStatuses[provider]?.configured)) {
+        setMessage(keyProviderResult, `Enter a ${name} API key.`, "error"); return;
+      }
+      keyProviderBusy = true;
+      keyProviderInput.value = "";
+      renderKeyProviderStatus();
+      const label = ark ? "Ark settings" : "key";
+      setMessage(keyProviderResult, remove ? `Clearing saved ${label}…` : `Saving ${label}…`);
       try {
-        const response = await apiRequest("/api/auth/nvidia/configure", { method: "POST", body: JSON.stringify({ order }), timeoutMs: 15000 });
-        setMessage(result, response.changed ? "Key order saved." : "The key order is already up to date.", "success");
+        const body = remove ? { provider, remove: true } : { provider, ...(apiKey && { apiKey }), ...(ark && { modelId }) };
+        const response = await apiRequest("/api/auth/provider-key/configure", { method: "POST", body: JSON.stringify(body), timeoutMs: 15000 });
+        if (ark) keyProviderModel.value = keyProviderModel.defaultValue = remove ? "" : modelId;
+        setMessage(keyProviderResult, remove ? (response.changed ? `Saved ${label} cleared.` : `No saved ${label} to clear.`)
+          : ark && response.changed === false ? "No Ark settings changed."
+          : `Saved ${label}. Start a new Claude Code session if /model still shows the old list.`, "success");
       } catch (error) {
-        setMessage(result, error.httpStatus ? error.message : "Unable to save the NVIDIA key order.", "error");
+        setMessage(keyProviderResult, error.httpStatus ? error.message : `Unable to update ${name} settings. Please try again.`, "error");
       } finally {
-        nvidiaBusy = false;
         await refreshStatus();
+        keyProviderBusy = false;
+        renderKeyProviderStatus();
       }
     }
+
 
     let projectMemoryBusy = false;
     let projectMemoryMessage = null;
@@ -665,7 +1144,10 @@
         for (const id of ["chatgpt-status", "copilot-status"]) {
           setMessage(document.getElementById(id), "Unable to load status. Make sure the local service is running, then try again.", "error");
         }
+        for (const provider of providers) renderLogout(provider, false);
         renderNvidiaStatus(undefined);
+        keyProviderStatuses = undefined;
+        renderKeyProviderStatus();
         document.getElementById("storage-path").textContent = "Credential directory: temporarily unavailable";
         document.getElementById("macos-service-configure").disabled = true;
         setMessage(document.getElementById("macos-service-status"), "Unable to load macOS service status. Configuration is disabled.", "error");
@@ -677,6 +1159,9 @@
         document.getElementById("online-summary-model").disabled = true;
         document.getElementById("online-summary-threshold").disabled = true;
         document.getElementById("online-summary-retention").disabled = true;
+        for (const id of ["claude-peer-enabled", "consult-peer-enabled", "consult-peer-review", "consult-peer-model", "consult-peer-second-model", "consult-peer-retention"]) document.getElementById(id).disabled = true;
+        renderConsultPeerPrompts({});
+        if (!consultPeerMessage) setMessage(document.getElementById("consult-peer-status"), "Unable to load Peer Consult status. The setting is disabled.", "error");
         for (const id of ["online-summary-prompt", "online-summary-prompt-save", "online-summary-prompt-reset"]) document.getElementById(id).disabled = true;
         if (!onlineSummaryMessage) setMessage(document.getElementById("online-summary-status"), "Unable to load Online Summary settings.", "error");
         if (!projectMemoryMessage) { document.getElementById("project-memory-enabled").checked = false; setMessage(document.getElementById("project-memory-status"), "Unable to load Project Code Memory status. The setting is disabled.", "error"); }
@@ -771,6 +1256,35 @@
       setMessage(statusElement, "Authorization timed out. If you have not finished, start login again.", "error");
     }
 
+    // Logout is offered only when stored credentials exist; the environment OPENAI_API_KEY is not affected.
+    const logoutBusy = { chatgpt: false, copilot: false };
+    function renderLogout(provider, configured) {
+      const button = document.getElementById(`${provider}-logout`);
+      button.hidden = !configured;
+      button.disabled = !configured || logoutBusy[provider];
+    }
+
+    async function logout(provider) {
+      const button = document.getElementById(`${provider}-logout`);
+      if (button.disabled) return;
+      logoutBusy[provider] = true;
+      button.disabled = true;
+      const name = provider === "chatgpt" ? "ChatGPT" : "GitHub Copilot";
+      setMessage(document.getElementById(`${provider}-status`), `Logging out of ${name}…`);
+      try {
+        const response = await apiRequest(`/api/auth/${provider}/logout`, { method: "POST", body: "{}" });
+        document.getElementById(`${provider}-flow`).hidden = true;
+        await refreshStatus();
+        setMessage(document.getElementById(`${provider}-flow-status`), "");
+        if (response.changed) setMessage(document.getElementById(`${provider}-status`), `Logged out of ${name}. Saved credentials were removed.`, "success");
+      } catch (error) {
+        setMessage(document.getElementById(`${provider}-status`), error.httpStatus ? error.message : `Unable to log out of ${name}. Please try again.`, "error");
+      } finally {
+        logoutBusy[provider] = false;
+        button.disabled = button.hidden;
+      }
+    }
+
     async function startLogin(provider) {
       const button = document.getElementById(`${provider}-start`);
       const flowPanel = document.getElementById(`${provider}-flow`);
@@ -820,7 +1334,20 @@
       }
     }
 
-    document.getElementById("nvidia-save").addEventListener("click", () => saveNvidiaKey());
+    document.getElementById("nvidia-save").addEventListener("click", () => saveNvidiaKey(false));
+    document.getElementById("nvidia-remove").addEventListener("click", () => saveNvidiaKey(true));
+    keyProviderSelect.addEventListener("change", () => {
+      setMessage(keyProviderResult, "");
+      renderKeyProviderStatus(true);
+    });
+    document.getElementById("provider-key-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      return saveProviderKey(false);
+    });
+    keyProviderClear.addEventListener("click", () => saveProviderKey(true));
+    window.addEventListener("pagehide", () => { keyProviderInput.value = ""; });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) keyProviderInput.value = ""; });
+    renderKeyProviderStatus();
     document.getElementById("cli-configure").addEventListener("click", () => configureSetup("cli", "/api/auth/claude/configure"));
     document.getElementById("hud-install").addEventListener("change", installHud);
     document.getElementById("online-summary-enabled").addEventListener("change", () =>
@@ -842,7 +1369,670 @@
     for (const provider of providers) {
       document.getElementById(`${provider}-start`).addEventListener("click", () => startLogin(provider));
       document.getElementById(`${provider}-copy`).addEventListener("click", () => copyCode(provider));
+      document.getElementById(`${provider}-logout`).addEventListener("click", () => logout(provider));
     }
+    // Fill cells with textContent so upstream strings such as model names are never parsed as HTML.
+    function cacheCell(text, numeric) {
+      const cell = document.createElement("td");
+      cell.textContent = text;
+      if (numeric) cell.className = "num";
+      return cell;
+    }
+    function cacheRow(cells) {
+      const row = document.createElement("tr");
+      row.replaceChildren(...cells);
+      return row;
+    }
+    const formatTokens = (value) => Number(value || 0).toLocaleString();
+    const bytesToTokens = (bytes) => formatTokens(Math.round(Number(bytes || 0) / 4));
+    const hitRate = (read, total) => `${total > 0 ? Math.round(read / total * 1000) / 10 : 0}%`;
+    async function refreshSavingsStats() {
+      const summary = document.getElementById("savings-summary");
+      try {
+        const stats = await apiRequest("/api/auth/savings-stats");
+        const days = Array.isArray(stats.days) ? stats.days : [];
+        document.getElementById("savings-days").replaceChildren(...days.map((day) => cacheRow([
+          cacheCell(day.date), cacheCell(formatTokens(day.requests), true), cacheCell(formatTokens(day.totalInputTokens), true),
+          cacheCell(hitRate(day.cacheReadInputTokens, day.totalInputTokens), true), cacheCell(formatTokens(day.summarizedResults), true),
+          cacheCell(bytesToTokens(day.avoidedBytes), true), cacheCell(bytesToTokens(day.supersededReadBytes), true)])));
+        const totals = stats.totals;
+        summary.textContent = days.length && totals
+          ? `7 days: ≈${bytesToTokens(totals.avoidedBytes)} tokens avoided by ${formatTokens(totals.summarizedResults)} summaries · cache hit ${hitRate(totals.cacheReadInputTokens, totals.totalInputTokens)} · ≈${bytesToTokens(totals.supersededReadBytes)} tokens in superseded Reads.`
+          : "No requests recorded in the last 7 days.";
+        summary.dataset.kind = "";
+      } catch (error) {
+        summary.textContent = error.message;
+        summary.dataset.kind = "error";
+      }
+    }
+    async function refreshCacheStats() {
+      refreshSavingsStats();
+      const status = document.getElementById("cache-status");
+      try {
+        const stats = await apiRequest("/api/auth/cache-stats");
+        document.getElementById("cache-models").replaceChildren(...stats.models.map((row) => cacheRow([
+          cacheCell(row.model), cacheCell(row.authKind || "—"), cacheCell(formatTokens(row.requests), true),
+          cacheCell(formatTokens(row.totalInputTokens), true), cacheCell(formatTokens(row.cacheReadInputTokens), true),
+          cacheCell(formatTokens(row.cacheCreationInputTokens), true), cacheCell(`${row.hitPercent}%`, true)])));
+        document.getElementById("cache-recent").replaceChildren(...stats.recent.map((entry) => cacheRow([
+          cacheCell(new Date(entry.at).toLocaleTimeString()), cacheCell(entry.model), cacheCell(entry.prefixId || "—"),
+          cacheCell(formatTokens(entry.totalInputTokens), true), cacheCell(formatTokens(entry.cacheReadInputTokens), true),
+          cacheCell(`${entry.hitPercent}%`, true)])));
+        status.textContent = stats.models.length ? `Updated ${new Date().toLocaleTimeString()}.` : "No model requests since the proxy started.";
+        status.dataset.kind = "";
+      } catch (error) {
+        status.textContent = error.message;
+        status.dataset.kind = "error";
+      }
+    }
+    document.getElementById("cache-refresh").addEventListener("click", refreshCacheStats);
+
+    let selectedSession = null;
+    let snapshotsBusy = false;
+    function describeSession(entry) {
+      const when = Number.isFinite(entry.savedAt) ? new Date(entry.savedAt).toLocaleString() : "";
+      const size = Number.isSafeInteger(entry.bytes) ? `${(entry.bytes / 1024).toFixed(1)} KiB` : "";
+      return { title: String(entry.session || entry.id.slice(0, 12)), detail: [String(entry.model || ""), `${entry.messages || 0} messages`, size, when].filter(Boolean).join(" · ") };
+    }
+    function renderSnapshots(data) {
+      const toggle = document.getElementById("snapshots-enabled");
+      toggle.checked = data.enabled === true;
+      toggle.disabled = snapshotsBusy;
+      const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+      document.getElementById("session-list").replaceChildren(...sessions.map((entry) => {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.setAttribute("aria-current", String(entry.id === selectedSession));
+        const { title, detail } = describeSession(entry);
+        const strong = document.createElement("strong");
+        strong.textContent = title;
+        const meta = document.createElement("span");
+        meta.textContent = detail;
+        const preview = document.createElement("span");
+        preview.textContent = String(entry.preview || "");
+        button.append(strong, meta, preview);
+        button.addEventListener("click", () => loadSession(entry));
+        item.appendChild(button);
+        return item;
+      }));
+      setMessage(document.getElementById("snapshots-status"), `${data.enabled ? "Saving is on." : "Saving is off."} ${sessions.length} saved session${sessions.length === 1 ? "" : "s"}.`);
+    }
+    async function refreshSnapshots() {
+      try { renderSnapshots(await apiRequest("/api/auth/request-snapshots")); }
+      catch (error) { setMessage(document.getElementById("snapshots-status"), error.message || "Request snapshots are unavailable.", "error"); }
+    }
+    async function loadSession(entry) {
+      selectedSession = entry.id;
+      refreshSnapshots();
+      const { title, detail } = describeSession(entry);
+      const meta = document.getElementById("session-meta");
+      const output = document.getElementById("session-json");
+      setMessage(meta, `Loading ${title}…`);
+      output.textContent = "";
+      try {
+        const request = await apiRequest(`/api/auth/request-snapshots/${encodeURIComponent(entry.id)}`, { timeoutMs: 60000 });
+        if (selectedSession !== entry.id) return;
+        output.textContent = JSON.stringify(request, null, 2);
+        setMessage(meta, `${title} · ${detail}`);
+      } catch (error) {
+        if (selectedSession === entry.id) setMessage(meta, error.message || "Unable to load this snapshot.", "error");
+      }
+    }
+    async function configureSnapshots() {
+      const toggle = document.getElementById("snapshots-enabled");
+      snapshotsBusy = true;
+      toggle.disabled = true;
+      try {
+        await apiRequest("/api/auth/request-snapshots/configure", { method: "POST", body: JSON.stringify({ enabled: toggle.checked }) });
+      } catch (error) {
+        toggle.checked = !toggle.checked;
+        setMessage(document.getElementById("snapshots-status"), error.message || "Unable to change request snapshots.", "error");
+        snapshotsBusy = false;
+        toggle.disabled = false;
+        return;
+      }
+      snapshotsBusy = false;
+      await refreshSnapshots();
+    }
+    document.getElementById("snapshots-enabled").addEventListener("change", configureSnapshots);
+    async function clearSnapshots() {
+      const button = document.getElementById("snapshots-clear");
+      if (button.disabled || !window.confirm("Delete all saved request snapshots? This cannot be undone.")) return;
+      button.disabled = true;
+      try {
+        const result = await apiRequest("/api/auth/request-snapshots/clear", { method: "POST", body: "{}" });
+        selectedSession = null;
+        document.getElementById("session-json").textContent = "";
+        setMessage(document.getElementById("session-meta"), "Select a session to load its latest request.");
+        await refreshSnapshots();
+        setMessage(document.getElementById("snapshots-status"), `Deleted ${result.removed || 0} saved session${result.removed === 1 ? "" : "s"}.`, "success");
+      } catch (error) {
+        setMessage(document.getElementById("snapshots-status"), error.message || "Unable to delete request snapshots.", "error");
+      } finally {
+        button.disabled = false;
+      }
+    }
+    let consultPeerBusy = false;
+    let consultPeerMessage = null;
+    let consultPeerWanted = null;
+    let consultPeerModelPending = null;
+    let consultPeerModelMessage = null;
+    // undefined = nothing being saved; null = saving "Off".
+    let consultPeerSecondPending;
+    let consultPeerSecondMessage = null;
+    let consultPeerRetentionMessage = null;
+    const consultPeerPrompts = {
+      A: { id: "consult-peer-prompt", key: "promptSettings", edited: false, message: null },
+      B: { id: "consult-peer-second-prompt", key: "secondPromptSettings", edited: false, message: null }
+    };
+    function renderConsultPeerPrompts(status) {
+      for (const { id, key, edited, message } of Object.values(consultPeerPrompts)) {
+        const settings = status[key] || {};
+        const promptBox = document.getElementById(id);
+        if (!edited && typeof settings.prompt === "string") promptBox.value = settings.prompt;
+        for (const suffix of ["", "-save", "-reset"]) {
+          document.getElementById(id + suffix).disabled = consultPeerBusy || settings.available !== true;
+        }
+        const promptStatus = document.getElementById(`${id}-status`);
+        if (settings.available !== true) setMessage(promptStatus, "Prompt settings are unavailable.", "error");
+        else if (message) setMessage(promptStatus, message.text, message.kind);
+        else setMessage(promptStatus, `Prompt: ${settings.customPrompt ? "custom" : "default"}${edited ? " (unsaved changes)" : ""}.`, "");
+      }
+    }
+    let lastConsultPeer = {};
+    let claudePeerBusy = false;
+    let claudePeerError = "";
+    function renderClaudePeer(status) {
+      const toggle = document.getElementById("claude-peer-enabled");
+      const installed = status.state === "installed";
+      toggle.checked = installed;
+      toggle.disabled = claudePeerBusy || !["installed", "absent", "conflict"].includes(status.state);
+      const message = claudePeerBusy ? "Saving…" : installed ? (status.gatewayEnabled ? "Registered in Claude Code." : "Registered. Turn on Peer Consult in Settings before making a call.")
+        : status.reason || "Not registered in Claude Code.";
+      setMessage(document.getElementById("claude-peer-status"), claudePeerError || message, claudePeerError ? "error" : "");
+    }
+    async function configureClaudePeer() {
+      const toggle = document.getElementById("claude-peer-enabled");
+      if (toggle.disabled) return;
+      const enabled = toggle.checked;
+      claudePeerBusy = true;
+      claudePeerError = "";
+      renderClaudePeer(lastConsultPeer || {});
+      try {
+        const result = await apiRequest("/api/auth/consult-peer/claude/configure", { method: "POST", body: JSON.stringify({ enabled }) });
+        lastConsultPeer = { ...lastConsultPeer, ...result };
+      } catch (error) { claudePeerError = error.message; }
+      finally { claudePeerBusy = false; renderClaudePeer(lastConsultPeer || {}); }
+    }
+    function renderConsultPeer(status) {
+      lastConsultPeer = status;
+      const toggle = document.getElementById("consult-peer-enabled");
+      const element = document.getElementById("consult-peer-status");
+      toggle.checked = consultPeerBusy && consultPeerWanted !== null ? consultPeerWanted : status.gatewayEnabled === true;
+      toggle.disabled = consultPeerBusy || typeof status.gatewayEnabled !== "boolean";
+      renderClaudePeer(status);
+      const review = document.getElementById("consult-peer-review");
+      review.checked = status.reviewEnabled === true;
+      review.disabled = consultPeerBusy || status.gatewayEnabled !== true;
+      const settings = { ...status.modelSettings, ...(consultPeerModelPending ? { model: consultPeerModelPending } : null) };
+      const select = document.getElementById("consult-peer-model");
+      const models = Array.isArray(settings.models) ? settings.models.filter((model) => typeof model === "string") : [];
+      const selected = settings.model || settings.defaultModel || "";
+      if (selected && !models.includes(selected)) models.unshift(selected);
+      select.replaceChildren(...models.map((model) => {
+        const option = document.createElement("option");
+        option.value = model;
+        option.textContent = model === settings.defaultModel ? `${model} (detected cheap model)` : model;
+        return option;
+      }));
+      select.value = selected;
+      select.disabled = consultPeerBusy || settings.available !== true || !models.length;
+      const modelStatus = document.getElementById("consult-peer-model-status");
+      if (consultPeerModelPending) setMessage(modelStatus, "Saving peer model…");
+      else if (consultPeerModelMessage) setMessage(modelStatus, consultPeerModelMessage.text, consultPeerModelMessage.kind);
+      else if (settings.available !== true) setMessage(modelStatus, "Peer model settings are unavailable.", "error");
+      else if (!selected) setMessage(modelStatus, "No peer model is selected. Log in to ChatGPT or Copilot for automatic selection, or select a model explicitly.", "error");
+      else setMessage(modelStatus, `Peer model: ${selected}${settings.model ? "" : " (detected automatically)"}.`, "success");
+      renderConsultPeerSecond(status);
+      renderConsultPeerPrompts(status);
+      const retention = status.retention || {};
+      const retentionSelect = document.getElementById("consult-peer-retention");
+      const retentionOptions = Array.isArray(retention.retentionOptions) ? retention.retentionOptions.filter((days) => Number.isSafeInteger(days) && days >= 0) : [];
+      retentionSelect.replaceChildren(...retentionOptions.map((days) => {
+        const option = document.createElement("option");
+        option.value = String(days);
+        option.textContent = days ? `${days} days without a new round` : "Never (keep the 50 newest sessions)";
+        return option;
+      }));
+      retentionSelect.value = String(retention.retentionDays ?? "");
+      retentionSelect.disabled = consultPeerBusy || retention.available !== true || !retentionOptions.length;
+      const retentionStatus = document.getElementById("consult-peer-retention-status");
+      if (consultPeerRetentionMessage) setMessage(retentionStatus, consultPeerRetentionMessage.text, consultPeerRetentionMessage.kind);
+      else if (retention.available !== true) setMessage(retentionStatus, "Retention settings are unavailable.", "error");
+      else setMessage(retentionStatus, "Checked at proxy start, every hour and when you change this. At most 50 sessions are kept either way.", "");
+      if (consultPeerBusy && consultPeerWanted !== null) setMessage(element, "Saving…");
+      else if (consultPeerMessage) setMessage(element, consultPeerMessage.text, consultPeerMessage.kind);
+      else if (status.gatewayEnabled) setMessage(element, "On for all registered clients.", "success");
+      else setMessage(element, "Off.", "");
+    }
+    async function saveConsultPeer(path, body, apply, onSuccess, onError) {
+      if (consultPeerBusy) return;
+      consultPeerBusy = true;
+      renderConsultPeer(lastConsultPeer);
+      try {
+        const result = await apiRequest(path, { method: "POST", body: JSON.stringify(body) });
+        apply(result);
+        onSuccess(result);
+      } catch (error) { onError(error); }
+      consultPeerBusy = false;
+      consultPeerWanted = null;
+      consultPeerModelPending = null;
+      renderConsultPeer(lastConsultPeer);
+      await refreshStatus();
+    }
+    async function configureConsultPeer() {
+      const toggle = document.getElementById("consult-peer-enabled");
+      if (consultPeerBusy || toggle.disabled) return;
+      const wanted = toggle.checked;
+      consultPeerBusy = true; consultPeerWanted = wanted; consultPeerMessage = null;
+      renderConsultPeer(lastConsultPeer);
+      try {
+        const result = await apiRequest("/api/auth/consult-peer/gateway/configure", { method: "POST", body: JSON.stringify({ enabled: wanted }) });
+        if (result.ok !== true || result.gatewayEnabled !== wanted) throw new Error("Peer Consult could not be configured.");
+        consultPeerMessage = { text: wanted ? "On for all registered clients." : "Off. Client registrations and discussions were kept.", kind: "success" };
+      } catch (error) {
+        consultPeerMessage = { text: error.message || "Peer Consult could not be configured.", kind: "error" };
+      }
+      consultPeerBusy = false; consultPeerWanted = null;
+      renderConsultPeer(lastConsultPeer);
+      await refreshStatus();
+    }
+    function saveConsultPeerModel(model) {
+      consultPeerModelPending = model; consultPeerModelMessage = null;
+      return saveConsultPeer("/api/auth/consult-peer/models/configure", { model }, (result) => {
+        if (result.success !== true || !result.modelSettings) throw new Error("Peer model was not saved.");
+        lastConsultPeer = { ...lastConsultPeer, modelSettings: result.modelSettings };
+      }, () => { consultPeerModelMessage = { text: "Peer model saved. Applies to the next consultation without restarting the proxy.", kind: "success" }; },
+      (error) => { consultPeerModelMessage = { text: error.message || "Peer model could not be saved.", kind: "error" }; });
+    }
+    // The second peer is off (null) unless the user picks a model; it never falls back to automatic selection.
+    function renderConsultPeerSecond(status) {
+      const settings = status.secondModelSettings || {};
+      const select = document.getElementById("consult-peer-second-model");
+      const models = Array.isArray(settings.models) ? settings.models.filter((model) => typeof model === "string") : [];
+      const chosen = consultPeerSecondPending !== undefined ? consultPeerSecondPending : settings.model || null;
+      if (chosen && !models.includes(chosen)) models.unshift(chosen);
+      const off = document.createElement("option");
+      off.value = "";
+      off.textContent = "Off (single peer)";
+      select.replaceChildren(off, ...models.map((model) => {
+        const option = document.createElement("option");
+        option.value = model;
+        option.textContent = model;
+        return option;
+      }));
+      select.value = chosen || "";
+      select.disabled = consultPeerBusy || settings.available !== true || status.gatewayEnabled !== true;
+      const element = document.getElementById("consult-peer-second-model-status");
+      if (consultPeerSecondPending !== undefined) setMessage(element, "Saving second peer…");
+      else if (consultPeerSecondMessage) setMessage(element, consultPeerSecondMessage.text, consultPeerSecondMessage.kind);
+      else if (settings.available !== true) setMessage(element, "Second peer settings are unavailable.", "error");
+      else setMessage(element, chosen ? `Meeting on: Peer A and Peer B (${chosen}) answer in parallel.` : "Off: one peer answers.", chosen ? "success" : "");
+    }
+    function saveConsultPeerSecond(model) {
+      if (consultPeerBusy) return;
+      consultPeerSecondPending = model; consultPeerSecondMessage = null;
+      return saveConsultPeer("/api/auth/consult-peer/second-model/configure", { model }, (result) => {
+        if (result.success !== true || !result.secondModelSettings) throw new Error("Second peer was not saved.");
+        lastConsultPeer = { ...lastConsultPeer, secondModelSettings: result.secondModelSettings };
+      }, () => {
+        consultPeerSecondPending = undefined;
+        consultPeerSecondMessage = { text: model ? "Second peer saved. The next consultation goes to both peers." : "Second peer turned off.", kind: "success" };
+      }, (error) => {
+        consultPeerSecondPending = undefined;
+        consultPeerSecondMessage = { text: error.message || "Second peer could not be saved.", kind: "error" };
+      });
+    }
+    function saveConsultPeerPrompt(peer, prompt) {
+      if (consultPeerBusy) return;
+      const editor = consultPeerPrompts[peer];
+      editor.message = null;
+      return saveConsultPeer("/api/auth/consult-peer/prompt/configure", { peer, prompt }, (result) => {
+        if (result.success !== true || !result.promptSettings) throw new Error("Prompt was not saved.");
+        lastConsultPeer = { ...lastConsultPeer, [editor.key]: result.promptSettings };
+        editor.edited = false;
+      }, (result) => {
+        editor.message = { text: !result.promptSettings.customPrompt ? "Built-in prompt restored." : "Prompt saved. Applies to the next consultation.", kind: "success" };
+      }, (error) => { editor.message = { text: error.message || "Prompt could not be saved.", kind: "error" }; });
+    }
+    function saveConsultPeerRetention(retentionDays) {
+      consultPeerRetentionMessage = null;
+      return saveConsultPeer("/api/auth/consult-peer/retention/configure", { retentionDays }, (result) => {
+        if (result.success !== true || !result.retention) throw new Error("Retention period was not saved.");
+        lastConsultPeer = { ...lastConsultPeer, retention: result.retention };
+      }, () => { consultPeerRetentionMessage = { text: "Retention period saved; older discussions were cleaned up.", kind: "success" }; },
+      (error) => { consultPeerRetentionMessage = { text: error.message || "Retention period could not be saved.", kind: "error" }; });
+    }
+    document.getElementById("claude-peer-enabled").addEventListener("change", configureClaudePeer);
+    document.getElementById("consult-peer-enabled").addEventListener("change", configureConsultPeer);
+    document.getElementById("consult-peer-review").addEventListener("change", async (event) => {
+      const status = document.getElementById("consult-peer-review-status");
+      const enabled = event.target.checked;
+      consultPeerBusy = true;
+      event.target.disabled = true;
+      try {
+        const result = await apiRequest("/api/auth/consult-peer/review/configure", { method: "POST", body: JSON.stringify({ enabled }) });
+        setMessage(status, result.reviewEnabled ? "Read-only repository access enabled." : "Read-only repository access disabled.", "success");
+      } catch (error) { setMessage(status, error.message || "Review setting could not be saved.", "error"); }
+      finally { consultPeerBusy = false; await refreshStatus(); }
+    });
+    document.getElementById("consult-peer-second-model").addEventListener("change", () => {
+      const select = document.getElementById("consult-peer-second-model");
+      if (select.disabled || consultPeerBusy) return;
+      if (select.value && !lastConsultPeer?.secondModelSettings?.models?.includes(select.value)) { renderConsultPeer(lastConsultPeer || {}); return; }
+      return saveConsultPeerSecond(select.value || null);
+    });
+    document.getElementById("consult-peer-model").addEventListener("change", () => {
+      const select = document.getElementById("consult-peer-model");
+      if (select.disabled || consultPeerBusy) return;
+      if (!lastConsultPeer?.modelSettings?.models?.includes(select.value)) { renderConsultPeer(lastConsultPeer || {}); return; }
+      return saveConsultPeerModel(select.value);
+    });
+    for (const [peer, editor] of Object.entries(consultPeerPrompts)) {
+      const box = document.getElementById(editor.id);
+      box.addEventListener("input", () => { editor.edited = true; editor.message = null; });
+      document.getElementById(`${editor.id}-save`).addEventListener("click", () => saveConsultPeerPrompt(peer, box.value));
+      document.getElementById(`${editor.id}-reset`).addEventListener("click", () => {
+        if (window.confirm(`Restore the built-in Peer ${peer} prompt? Its custom prompt will be discarded.`)) return saveConsultPeerPrompt(peer, null);
+      });
+    }
+    document.getElementById("consult-peer-retention").addEventListener("change", () =>
+      saveConsultPeerRetention(Number(document.getElementById("consult-peer-retention").value)));
+
+    let selectedConsult = null;
+    let consultsLive = false;
+    let renderedConsultTurns = null;
+    let liveConsultCard = null;
+    let consultRefreshBusy = false;
+    let consultListRequest = 0;
+    let consultRecordRequest = 0;
+    function consultSelectionIntersects(region) {
+      const selection = document.getSelection();
+      if (!selection || selection.isCollapsed) return false;
+      for (let index = 0; index < selection.rangeCount; index++) {
+        if (selection.getRangeAt(index).intersectsNode(region)) return true;
+      }
+      return false;
+    }
+    function consultReaderIsInteracting(region) {
+      return (document.activeElement !== region && region.contains(document.activeElement)) || consultSelectionIntersects(region);
+    }
+    function setConsultText(element, text, force) {
+      const previous = element.textContent;
+      if (previous === text) return;
+      if (previous && text.startsWith(previous) && element.firstChild?.nodeType === 3) {
+        // Appending to the existing Text node does not invalidate a range in its old text.
+        element.firstChild.appendData(text.slice(previous.length));
+      } else if (force || !consultSelectionIntersects(element)) {
+        element.textContent = text;
+      }
+    }
+    function renderConsults(data, force = false) {
+      const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+      consultsLive = sessions.some((entry) => entry.live === true);
+      const list = document.getElementById("consult-list");
+      if (force || !consultSelectionIntersects(list)) {
+        const previous = new Map([...list.children].map((row) => [row.dataset.consultId, row]));
+        const focused = [...previous.values()].find((row) => row.contains(document.activeElement));
+        const rows = sessions.map((entry) => {
+          let row = previous.get(entry.id);
+          previous.delete(entry.id);
+          if (!row) {
+            row = document.createElement("li");
+            row.dataset.consultId = entry.id;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.dataset.consultId = entry.id;
+            button.append(document.createElement("strong"), document.createElement("span"));
+            button.addEventListener("click", () => {
+              if (button.getAttribute("aria-disabled") !== "true") return loadConsult(entry);
+            });
+            row.appendChild(button);
+          }
+          const button = row.firstElementChild;
+          if (button.getAttribute("aria-disabled") === "true") button.removeAttribute("aria-disabled");
+          const [title, meta] = button.children;
+          setConsultText(title, String(entry.lastTopic || entry.id.slice(0, 12)), force);
+          setConsultText(meta, [entry.live ? "● Live" : "", `${entry.topics || 0} topic${entry.topics === 1 ? "" : "s"}`, `${entry.rounds || 0} round${entry.rounds === 1 ? "" : "s"}`,
+            Number.isFinite(entry.updatedAt) ? new Date(entry.updatedAt).toLocaleString() : ""].filter(Boolean).join(" · "), force);
+          return row;
+        });
+        for (const row of previous.values()) {
+          if (!force && row === focused) {
+            row.firstElementChild.setAttribute("aria-disabled", "true");
+            rows.push(row);
+          } else row.remove();
+        }
+        // Move siblings around the focused row, not the row carrying browser focus.
+        let next = null;
+        for (let index = rows.length - 1; index >= 0; index--) {
+          const row = rows[index];
+          if (row !== focused && (row.parentNode !== list || row.nextSibling !== next)) list.insertBefore(row, next);
+          next = row;
+        }
+      }
+      for (const button of list.querySelectorAll("button")) {
+        const current = String(button.dataset.consultId === selectedConsult);
+        if (button.getAttribute("aria-current") !== current) button.setAttribute("aria-current", current);
+      }
+      const status = document.getElementById("consults-status");
+      const message = `${sessions.length} session${sessions.length === 1 ? "" : "s"} with discussions.`;
+      if (status.textContent !== message || status.dataset.kind) setMessage(status, message);
+    }
+    async function refreshConsults(force = false) {
+      const request = ++consultListRequest;
+      try {
+        const data = await apiRequest("/api/auth/consultations");
+        if (request !== consultListRequest) return false;
+        renderConsults(data, force);
+        return true;
+      } catch (error) {
+        if (request === consultListRequest) setMessage(document.getElementById("consults-status"), error.message || "Consultations are unavailable.", "error");
+        return false;
+      }
+    }
+    let consultTimer = null;
+    let consultThinkingOpen = true;
+    // Poll every second while a round runs, every 5 seconds otherwise; stop when the tab is hidden.
+    function scheduleConsultRefresh() {
+      window.clearTimeout(consultTimer);
+      consultTimer = null;
+      if (consultRefreshBusy || document.getElementById("panel-consults").hidden) return;
+      consultTimer = window.setTimeout(async () => {
+        consultTimer = null;
+        if (document.hidden) { scheduleConsultRefresh(); return; }
+        await refreshConsults();
+        if (consultRefreshBusy || document.getElementById("panel-consults").hidden) return;
+        if (selectedConsult) await loadConsult({ id: selectedConsult }, "poll");
+        else scheduleConsultRefresh();
+      }, consultsLive ? 1000 : 5000);
+    }
+    function renderLiveTurn(meeting) {
+      const block = document.createElement("article");
+      block.className = "consult-turn consult-live";
+      const heading = document.createElement("h3");
+      const question = document.createElement("pre");
+      block.append(heading, question);
+      const addThinking = () => {
+        const details = document.createElement("details");
+        details.open = meeting || consultThinkingOpen;
+        if (!meeting) details.addEventListener("toggle", () => { consultThinkingOpen = details.open; });
+        const summary = document.createElement("summary");
+        const output = document.createElement("pre");
+        details.append(summary, output);
+        block.append(details);
+        return { details, summary, output };
+      };
+      const thinking = addThinking();
+      const answer = document.createElement("pre");
+      block.append(answer);
+      let otherThinking, other;
+      if (meeting) {
+        otherThinking = addThinking();
+        other = document.createElement("pre");
+        block.append(other);
+      }
+      return { block, heading, question, thinking, answer, otherThinking, other };
+    }
+    function updateLiveConsult(region, current, key, meeting, force) {
+      if (key !== (liveConsultCard?.key ?? null)) {
+        liveConsultCard = current ? { ...renderLiveTurn(meeting), key } : null;
+        region.replaceChildren(...(liveConsultCard ? [liveConsultCard.block] : []));
+      }
+      if (!current) return;
+      const { heading, question, thinking, answer, otherThinking, other } = liveConsultCard;
+      const seconds = Number.isFinite(current.startedAt) ? Math.max(0, Math.round((Date.now() - current.startedAt) / 1000)) : 0;
+      setConsultText(heading, `${current.topic} · round ${current.round}/10 · ${meeting ? `${current.model} + ${current.second.model}` : current.model} · ${seconds}s`, force);
+      setConsultText(question, `Claude:\n${current.message}`, force);
+      const updateThinking = ({ details, summary, output }, text, label) => {
+        details.hidden = meeting && !text;
+        if (details.hidden) return;
+        setConsultText(summary, `${label} thinking (${text.length} chars; display only, never sent to Claude)`, force);
+        setConsultText(output, text || "(no thinking streamed yet)", force);
+      };
+      updateThinking(thinking, current.thinking || "", meeting ? "Peer A" : "Peer");
+      setConsultText(answer, meeting ? `Peer A (${current.model}):\n${current.reply || "…"}` : `Peer:\n${current.reply || "…"}`, force);
+      if (meeting) {
+        updateThinking(otherThinking, current.second.thinking || "", "Peer B");
+        setConsultText(other, `Peer B (${current.second.model}):\n${current.second.reply || "…"}`, force);
+      }
+    }
+    function resetConsultView() {
+      renderedConsultTurns = null;
+      liveConsultCard = null;
+      document.getElementById("consult-history").replaceChildren();
+      document.getElementById("consult-live").replaceChildren();
+    }
+    async function loadConsult(entry, mode = "select") {
+      const request = ++consultRecordRequest;
+      const force = mode !== "poll";
+      selectedConsult = entry.id;
+      const meta = document.getElementById("consult-meta");
+      const view = document.getElementById("consult-turns");
+      if (mode === "select") {
+        refreshConsults();
+        setMessage(meta, "Loading discussion…");
+        resetConsultView();
+      }
+      try {
+        const record = await apiRequest(`/api/auth/consultations/${encodeURIComponent(entry.id)}`, { timeoutMs: 60000 });
+        if (request !== consultRecordRequest || selectedConsult !== entry.id ||
+            (!force && (consultRefreshBusy || document.getElementById("panel-consults").hidden))) return false;
+        const turns = Array.isArray(record.turns) ? record.turns : [];
+        const snapshot = JSON.stringify(turns);
+        const history = document.getElementById("consult-history");
+        const live = document.getElementById("consult-live");
+        const current = record.live;
+        const meeting = Boolean(current?.second && typeof current.second === "object");
+        const liveKey = current ? JSON.stringify([current.topic, current.round, current.startedAt, meeting]) : null;
+        const historyChanged = snapshot !== renderedConsultTurns;
+        const liveChanged = liveKey !== (liveConsultCard?.key ?? null);
+        const protectHistory = historyChanged && !force && consultReaderIsInteracting(history);
+        const protectLive = liveChanged && !force && consultReaderIsInteracting(live);
+        // When a live round moves into history, defer both changes or neither.
+        if (historyChanged && liveChanged && (protectHistory || protectLive)) return true;
+        // Follow new output only when the reader is already at the bottom.
+        const previousHeight = view.scrollHeight;
+        const pinned = previousHeight - view.scrollTop - view.clientHeight < 40;
+        if (historyChanged && !protectHistory) {
+          const scrolls = [...history.querySelectorAll("pre")].map((element) => element.scrollTop);
+          history.replaceChildren(...turns.map(renderTurn));
+          [...history.querySelectorAll("pre")].forEach((element, index) => { if (scrolls[index] !== undefined) element.scrollTop = scrolls[index]; });
+          renderedConsultTurns = snapshot;
+        }
+        if (!protectLive) updateLiveConsult(live, current, liveKey, meeting, force);
+        if (pinned && view.scrollHeight !== previousHeight && !consultSelectionIntersects(view)) view.scrollTop = view.scrollHeight;
+        const message = `${turns.length} round${turns.length === 1 ? "" : "s"}${record.live ? " · a round is in progress (updates every second)" : ""}.`;
+        if (meta.textContent !== message || meta.dataset.kind) setMessage(meta, message);
+        return true;
+      } catch (error) {
+        if (request === consultRecordRequest && selectedConsult === entry.id && force) {
+          setMessage(meta, error.message || "Unable to load this discussion.", "error");
+        }
+        return false;
+      } finally {
+        if (request === consultRecordRequest && selectedConsult === entry.id) scheduleConsultRefresh();
+      }
+    }
+    function renderTurn(turn) {
+      const block = document.createElement("article");
+      block.className = "consult-turn";
+      const peerB = turn.peerB && typeof turn.peerB === "object" && typeof turn.peerB.reply === "string" ? turn.peerB : null;
+      const models = [typeof turn.reply === "string" ? turn.model : "", peerB ? peerB.model : ""].filter(Boolean).join(" + ");
+      const heading = document.createElement("h3");
+      heading.textContent = `${turn.topic} · round ${turn.round}/10 · ${models}${typeof turn.effort === "string" ? " · requested effort " + turn.effort : ""}${Number.isFinite(turn.at) ? " · " + new Date(turn.at).toLocaleString() : ""}`;
+      const question = document.createElement("pre");
+      question.textContent = `Claude:\n${turn.message}${Array.isArray(turn.images) && turn.images.length ? `\n[${turn.images.length} image${turn.images.length === 1 ? "" : "s"} attached]` : ""}`;
+      const answer = document.createElement("pre");
+      answer.textContent = peerB ? `Peer A (${turn.model || "no reply"}):\n${typeof turn.reply === "string" ? turn.reply : "(did not answer this round)"}` : `Peer:\n${turn.reply}`;
+      block.append(heading, question, answer);
+      if (peerB) {
+        const other = document.createElement("pre");
+        other.textContent = `Peer B (${peerB.model}):\n${peerB.reply}`;
+        block.append(other);
+      }
+      return block;
+    }
+    async function clearConsults() {
+      const button = document.getElementById("consults-clear");
+      if (button.disabled || !window.confirm("Delete all saved peer consultations? This cannot be undone.")) return;
+      button.disabled = true;
+      try {
+        const result = await apiRequest("/api/auth/consultations/clear", { method: "POST", body: "{}" });
+        selectedConsult = null;
+        resetConsultView();
+        setMessage(document.getElementById("consult-meta"), "Select a session to load its discussion.");
+        await refreshConsults(true);
+        setMessage(document.getElementById("consults-status"), `Deleted ${result.removed || 0} session${result.removed === 1 ? "" : "s"}.`, "success");
+      } catch (error) {
+        setMessage(document.getElementById("consults-status"), error.message || "Unable to delete consultations.", "error");
+      } finally {
+        button.disabled = false;
+        scheduleConsultRefresh();
+      }
+    }
+    // The button also reloads the open discussion and says when it refreshed, so a click is visible even when nothing changed.
+    document.getElementById("consults-refresh").addEventListener("click", async () => {
+      const button = document.getElementById("consults-refresh");
+      const status = document.getElementById("consults-status");
+      if (consultRefreshBusy) return;
+      consultRefreshBusy = true;
+      button.setAttribute("aria-busy", "true");
+      scheduleConsultRefresh();
+      setMessage(status, "Refreshing…");
+      try {
+        const listOK = await refreshConsults(true);
+        const discussionOK = !selectedConsult || await loadConsult({ id: selectedConsult }, "refresh");
+        if (listOK && discussionOK) status.textContent += ` Refreshed at ${new Date().toLocaleTimeString()}.`;
+        else if (listOK) setMessage(status, "Unable to refresh the discussion.", "error");
+      } finally {
+        consultRefreshBusy = false;
+        button.removeAttribute("aria-busy");
+        scheduleConsultRefresh();
+      }
+    });
+    document.getElementById("consults-clear").addEventListener("click", clearConsults);
+
+    document.getElementById("snapshots-refresh").addEventListener("click", refreshSnapshots);
+    document.getElementById("snapshots-clear").addEventListener("click", clearSnapshots);
+
+    function selectTabFromHash() {
+      const name = window.location.hash?.slice(1) || "login";
+      if (tabs.some((tab) => tab.name === name)) selectTab(name);
+    }
+    window.addEventListener("hashchange", selectTabFromHash);
+    selectTabFromHash();
     refreshStatus();
   </script>
 </body>
